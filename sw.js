@@ -1,4 +1,4 @@
-const CACHE="cupe-lab-v020-image-4";
+const CACHE="cupe-lab-v020-image-5";
 const paths=["image-lab/","image-lab/index.html","image-lab/lab.js","image-lab/worker.js","src/image/sauvola.js","src/image/inspect.js","playground/","playground/index.html","playground/lab-v2.js","playground/smoke-worker.js?v=2","src/core/runtime.js","docs/assets/cupe-logo.svg","docs/assets/favicon.svg"];
 const urls=paths.map(p=>new URL(p,self.registration.scope).href);
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(async cache=>{for(const url of urls){const response=await fetch(url,{cache:"reload"});if(!response.ok)throw Error("Cache install failed: "+url);await cache.put(url,response);}}).then(()=>self.skipWaiting())));
