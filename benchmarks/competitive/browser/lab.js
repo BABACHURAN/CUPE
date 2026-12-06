@@ -16,8 +16,10 @@ function show(r){
     table.append(tr);
   });
   const parity=document.createElement("p");
-  parity.textContent="Pixel mismatches: "+(r.summary.mismatchedPixels??"not compared")+" / "+r.summary.comparedPixels.toLocaleString()+" measured comparisons. "+(r.complete?"All rounds passed.":"Incomplete or unequal output; inspect report.");
-  $("summary").replaceChildren(table,parity);
+  parity.textContent="Pixel mismatches: "+(r.summary.mismatchedPixels??"not compared")+" / "+r.summary.comparedPixels.toLocaleString()+" measured comparisons. "+(r.complete?(r.exactExpected?"All rounds passed.":"Different algorithm; inspect ink scores."):"Incomplete or exact parity failed; inspect report.");
+  const quality=document.createElement("p");
+  quality.textContent=Object.keys(r.summary.engines).map(name=>{const sample=r.rounds.find(x=>x.phase==="measured"&&x.samples[name]?.ink)?.samples[name]?.ink;return name+" synthetic ink F1: "+(sample?.f1?.toFixed(4)??"N/A");}).join(" | ");
+  $("summary").replaceChildren(table,parity,quality);
   $("raw").textContent=JSON.stringify(r,null,2);
 }
 $("run").addEventListener("click",()=>{
@@ -44,12 +46,12 @@ $("run").addEventListener("click",()=>{
       if(d.type==="error")fail(d.message);
       if(d.type==="done"){
         report=d.report;show(report);$("progress").value=1;
-        $("status").textContent=report.complete?"Completed: exact parity":"Completed with failures or mismatches";
+        $("status").textContent=report.complete?(report.exactExpected?"Completed: exact parity":"Completed: Toolbox comparison"):"Completed with failures or mismatches";
         stop();
       }
     };
     current.postMessage({fixture:{kind:"shadowed",width,height,seed:42,withMask:true},runs,warmups,
-      baseline:$("baseline").value,cooperative:$("schedule").value==="cooperative",revision:"CBS-build21-browser-1"});
+      baseline:$("baseline").value,cooperative:$("schedule").value==="cooperative",revision:"CBS-build21-browser-2-toolbox"});
   }catch(e){$("status").textContent=String(e.message??e);stop();}
 });
 $("cancel").addEventListener("click",()=>{
