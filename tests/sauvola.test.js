@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createRuntime} from "../src/core/runtime.js";
-import {sauvolaBanded,sauvolaReference,planSauvola,sauvolaRolling,planRollingSauvola} from "../src/image/sauvola.js";
+import {sauvolaBanded,sauvolaReference,planSauvola,sauvolaRolling,sauvolaRollingLegacy,planRollingSauvola} from "../src/image/sauvola.js";
 
 function naive(input,w,h,{radius:r,k=.2,R=128}){
  const out=new Uint8Array(input.length);
@@ -81,4 +81,26 @@ test("rolling budget, cancellation and recovery",async()=>{
  assert.equal(result.peakTrackedBytes,plan.trackedBytes);assert.deepEqual(progress,[.3,.6,.9,1]);assert.deepEqual(result.output,naive(input,10,10,{radius:15}));
  assert.deepEqual(input,new Uint8Array(100).fill(125));
  await assert.rejects(runtime.run(ctx=>sauvolaRolling(input,10,10,ctx,{yieldRows:0})),RangeError);
+});
+
+test("optimized rolling covers narrow and overlapping edge regions",async()=>{
+ for(let w=1;w<=17;w++)for(const h of [1,3,13]){
+  const input=Uint8Array.from({length:w*h},(_,i)=>(i*73+(i%7)*13)&255);
+  for(const radius of [0,1,Math.floor(w/2),Math.ceil(w/2),w,w+1]){
+   const opts={radius,k:.2,R:128};
+   const a=await createRuntime().run(ctx=>sauvolaRolling(input,w,h,ctx,opts));
+   const b=await createRuntime().run(ctx=>sauvolaRollingLegacy(input,w,h,ctx,opts));
+   assert.deepEqual(a.output,naive(input,w,h,opts));
+   assert.deepEqual(a.output,b.output);
+   assert.equal(a.peakTrackedBytes,b.peakTrackedBytes);
+  }
+ }
+});
+test("time-based scheduler preserves results and progress",async()=>{
+ const w=200,h=500,input=Uint8Array.from({length:w*h},(_,i)=>i&255),progress=[];
+ const a=await createRuntime().run(ctx=>sauvolaRolling(input,w,h,ctx,{sliceMs:1}),{onProgress:p=>progress.push(p)});
+ const b=await createRuntime().run(ctx=>sauvolaReference(input,w,h,ctx));
+ assert.deepEqual(a.output,b.output);assert.equal(progress.at(-1),1);
+ assert.ok(progress.every((p,i)=>i===0||p>progress[i-1]));
+ await assert.rejects(createRuntime().run(ctx=>sauvolaRolling(input,w,h,ctx,{sliceMs:0})),RangeError);
 });
