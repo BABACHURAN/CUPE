@@ -60,7 +60,10 @@ try{
   assert.equal(await evaluate('document.getElementById("save").disabled'),false);
   console.log("BROWSER_SMOKE "+JSON.stringify({summary:report.summary,environment:report.environment,wasmSha256:report.wasmSha256,glueSha256:report.glueSha256,cancelRetry:true}));
 }finally{
-  chrome.kill();
-  if(chrome.exitCode===null&&chrome.signalCode===null)await new Promise(resolve=>chrome.once("exit",resolve));
-  await rm(dir,{recursive:true,force:true});
+  try{await cdp("Browser.close");}catch(e){console.warn("Chrome close:",e.message);}
+  if(chrome.exitCode===null&&chrome.signalCode===null){
+    chrome.kill();
+    await new Promise(resolve=>chrome.once("exit",resolve));
+  }
+  await rm(dir,{recursive:true,force:true,maxRetries:10,retryDelay:200}).catch(e=>console.warn("Temporary CI profile cleanup:",e.message));
 }
