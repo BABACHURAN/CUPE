@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createRuntime} from "../src/core/runtime.js";
-import {sauvolaBanded,sauvolaReference,planSauvola} from "../src/image/sauvola.js";
+import {sauvolaBanded,sauvolaReference,planSauvola,sauvolaRolling,planRollingSauvola} from "../src/image/sauvola.js";
 
 function naive(input,w,h,{radius:r,k=.2,R=128}){
  const out=new Uint8Array(input.length);
@@ -25,6 +25,8 @@ test("exact parity against independent direct-window oracle across seams and edg
     const opts={radius};const expected=naive(input,w,h,opts);
     const ref=await createRuntime().run(ctx=>sauvolaReference(input,w,h,ctx,opts));
     assert.deepEqual(ref.output,expected);
+    const rolling=await createRuntime().run(ctx=>sauvolaRolling(input,w,h,ctx,opts));
+    assert.deepEqual(rolling.output,expected);
     for(const maxBandRows of [1,3,7,h]){
      const result=await createRuntime().run(ctx=>sauvolaBanded(input,w,h,ctx,{...opts,maxBandRows}));
      assert.deepEqual(result.output,expected);
@@ -53,4 +55,30 @@ test("cancellation, progress, cleanup and invalid inputs",async()=>{
  assert.deepEqual(progress,[.3,.6,.9,1]);
  await assert.rejects(runtime.run(ctx=>sauvolaBanded(input,9,10,ctx)),RangeError);
  await assert.rejects(runtime.run(ctx=>sauvolaBanded(input,10,10,ctx,{radius:-1})),RangeError);
+});
+
+test("rolling oracle parity with varied sensitivity and radius",async()=>{
+ let seed=123456;
+ for(const [w,h] of [[7,19],[21,5],[33,37]]) {
+  const input=Uint8ClampedArray.from({length:w*h},()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed>>>24;});
+  for(const radius of [0,1,15,65535])for(const k of [0,.2,.5,1])for(const R of [32,128,255]){
+   const opts={radius,k,R};
+   const actual=await createRuntime().run(ctx=>sauvolaRolling(input,w,h,ctx,opts));
+   assert.deepEqual(actual.output,naive(input,w,h,opts));
+  }
+ }
+});
+test("rolling budget, cancellation and recovery",async()=>{
+ const w=3072,h=4080,p=planRollingSauvola(w,h,16*1048576);
+ assert.equal(p.trackedBytes,12582912);
+ assert.equal(p.scratchBytes,49152);
+ assert.throws(()=>planRollingSauvola(w,h,p.trackedBytes-1),RangeError);
+ const input=new Uint8Array(100).fill(125),plan=planRollingSauvola(10,10,260);
+ const runtime=createRuntime({budgetBytes:260}),c=new AbortController();
+ await assert.rejects(runtime.run(ctx=>sauvolaRolling(input,10,10,ctx,{yieldRows:2}),{signal:c.signal,onProgress:()=>c.abort()}),{name:"AbortError"});
+ const progress=[];
+ const result=await runtime.run(ctx=>sauvolaRolling(input,10,10,ctx,{yieldRows:3,budgetBytes:260}),{onProgress:v=>progress.push(v)});
+ assert.equal(result.peakTrackedBytes,plan.trackedBytes);assert.deepEqual(progress,[.3,.6,.9,1]);assert.deepEqual(result.output,naive(input,10,10,{radius:15}));
+ assert.deepEqual(input,new Uint8Array(100).fill(125));
+ await assert.rejects(runtime.run(ctx=>sauvolaRolling(input,10,10,ctx,{yieldRows:0})),RangeError);
 });
