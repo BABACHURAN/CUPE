@@ -25,5 +25,18 @@ User-supplied build 3 report on the 4 GB device:
 - User supplied original and processed image; text readable, no obvious band seams at displayed scale, some thin strokes fragmented and exterior background noisy.
 - User explicitly confirmed cancellation and subsequent successful processing without refreshing. Cancellation stage not independently logged.
 
+## Build 3 deployed offline validation
+
+User supplied a benchmark screenshot showing airplane mode and a PNG export after following the offline reload test instructions. Main contains Build 3. Manual offline validation accepted; network isolation and reload were not independently instrumented.
+
+- Built-in sample, 1080 × 2408 PNG, three paired runs; 16 MiB algorithm budget, 64 MiB reference budget, 128 MiB decode policy, 788 band rows.
+- Banded times: 125.8, 127.0, 111.7 ms; median 125.8 ms.
+- Reference times: 109.3, 129.4, 112.9 ms; median 112.9 ms.
+- Zero mismatched pixels across 7,801,920 pixel comparisons.
+- Tracked allocations: 16,766,064 vs 44,266,704 bytes (62.1249% reduction); median time overhead 11.43%.
+- Decode and grayscale: 175.0 ms; decode policy estimate 31,225,861 bytes, including 2,392,901 encoded bytes.
+- Exported PNG independently inspected: 1080 × 2408, opaque RGBA, 132,829 black and 2,467,811 white pixels, no other colors.
+
 ## Remaining gates
-Retest build 3 parity with a small fixture and verify offline reload, processing and export on HTTPS deployment. True region decoding, measured whole-browser peak memory, wider document quality coverage, and Toolbox baseline comparisons are not complete. Native full-frame decode is still used; estimates are not hard browser memory limits. No raw personal document images published. No Toolbox changes.
+
+Suitable for experimental alpha.2 release, not production integration. True region decoding, measured whole-browser peak memory, wider document quality coverage, large-image parity and Toolbox baseline comparisons are not complete. Native full-frame decode is still used; estimates are not hard browser memory limits. No raw personal document images published. No Toolbox changes.
