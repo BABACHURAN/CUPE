@@ -33,6 +33,7 @@ Extract Embedded Images; Batch Image Resizer; Image Format Converter; Word to PD
 
 ## Foundation
 Foundation development has started. [Core specification](docs/core-specification.md) · [Playground source](playground/index.html). Initial runtime, synthetic benchmark runner and unit tests are committed. Run `npm test` locally; serve the repository with `npm run serve` and open `/playground/`. [Open CUPE Lab](https://babachuran.github.io/CUPE/playground/). Initial Android smoke test succeeded. Resource-profile dashboard, synthetic worker tasks, JSON export and offline shell caching are committed but not yet validated on-device. Actual Toolbox baselines, image experiments and automated test verification remain pending. No performance claims or production integration yet.
+[Open CUPE Image Lab](https://babachuran.github.io/CUPE/image-lab/)
 
 ## License and branding
 
