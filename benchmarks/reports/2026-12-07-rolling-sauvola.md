@@ -56,4 +56,26 @@ Historical sessions are not controlled comparisons; use the same-session results
 
 ## Interpretation and remaining validation
 
-Optimized rolling is a promising default for the tested workload, with banded retained as an alternative. Large-image pixel parity against banded is verified in the reported session; full-frame comparison for that large image was disabled. Wider fixtures, other devices, actual peak browser RAM, streaming PNG export, offline Build 5 validation and Toolbox baseline comparisons remain pending. No personal notebook image is published with these charts. No production integration.
+Optimized rolling is a promising default for the tested workload, with banded retained as an alternative. Large-image pixel parity against banded is verified in the reported session; full-frame comparison for that large image was disabled. Wider fixtures, other devices, actual peak browser RAM, offline validation of the final build and Toolbox baseline comparisons remain pending. No personal notebook image is published with these charts. No production integration.
+
+## Build 6: streaming PNG export
+
+User-supplied benchmark report from the reported 4 GB Android device, 3072 × 4080 JPEG processed once using optimized rolling (476 ms, 12 MiB tracked allocation). Both export methods used the same retained processed image. Streaming was exported first, then canvas; one measurement per method, not a repeated timing study. [Build 6 CI #79](https://github.com/BABACHURAN/CUPE/actions/runs/47698485575) passed.
+
+![PNG export comparison](assets/2026-12-07-rolling/png-export-comparison.svg)
+
+| Metric | Canvas | Streaming |
+|---|---:|---:|
+| Export time (ms) | 581.7 | 268.8 |
+| File bytes | 1,016,539 | 283,460 |
+| Decoded dimensions | 3072 × 4080 | 3072 × 4080 |
+| PNG mode | RGBA | 8-bit grayscale |
+| Nominal full-frame RGBA canvas | 50,135,040 bytes | Avoided |
+
+Streaming maximum raw block: 64,533 bytes; maximum observed compressor chunk and IDAT payload: 16,384 bytes; 21 IDAT chunks. Native codec memory, retained compressed chunks and output Blob remain outside these figures. No measured whole-browser peak RAM claim.
+
+Independent verification: original streaming PNG recovered from a user-uploaded ZIP (ZIP CRC check passed); both original PNGs verified using Pillow, decoded to RGBA, and compared with NumPy. Exactly 0 mismatched pixels out of 12,533,760. Each image has 713,456 pure black pixels, 11,820,304 pure white pixels, and all pixels fully opaque. Identical SHA-256 of decoded row-major RGBA bytes:
+
+`013d48192a697578e41733f37b68558d75dec3ac5ac5c824d175d0c324cf7935`
+
+File size reduction 72.12%; export time reduction 53.79% (2.16× speed ratio), observed on this one export pair. Original notebook photos and PNGs are not published. Export cancellation on the actual phone, repeated export timings, other-device and offline validation, and measured browser memory remain pending.
