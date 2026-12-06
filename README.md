@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/cupe-banner.svg" alt="CUPE — Chirag's Unified Processing Engine" width="900">
+</p>
+
 # CUPE — Chirag's Unified Processing Engine
 
 Lightweight, offline-first unified document and image processing engine optimized for low-end hardware, with modular architecture and benchmark-driven development.
@@ -8,7 +12,13 @@ Target: Android devices with 2–4 GB RAM. Parent: [Chirag's Toolbox](https://gi
 
 ## Architecture & workflow
 
-![CUPE unified processing workflow](docs/assets/workflow.svg)
+<p align="center">
+  <img src="docs/assets/cupe-architecture.svg" alt="CUPE public API, shared core, lazy module loader, processing engines and output" width="600">
+</p>
+
+The diagram represents the proposed standalone engine architecture, not implemented functionality.
+
+[Core Chip logo](docs/assets/cupe-logo.svg) · [Original workflow diagram](docs/assets/workflow.svg)
 
 [Architecture specification](docs/architecture.md) · [Benchmark protocol](docs/benchmark-protocol.md) · [Development roadmap](docs/roadmap.md)
 
