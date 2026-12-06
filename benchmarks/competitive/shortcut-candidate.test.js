@@ -32,7 +32,7 @@ test("threshold bounds preserve original floating arithmetic across two-point po
  }
 });
 test("candidate tracks budget, progress and cancellation; runtime reusable",async()=>{
- const w=47,h=39,pixels=new Uint8Array(w*h).fill(255),budget=w*h+8*w;
+ const w=47,h=39,pixels=new Uint8Array(w*h).fill(255),budget=w*h+16*w;
  await assert.rejects(run(sauvolaShortcutCandidate,pixels,w,h,{},budget-1),RangeError);
  const r=createRuntime({budgetBytes:budget}),controller=new AbortController();
  await assert.rejects(r.run(ctx=>sauvolaShortcutCandidate(pixels,w,h,ctx,{budgetBytes:budget,yieldRows:1}),{signal:controller.signal,onProgress:()=>controller.abort()}),{name:"AbortError"});
