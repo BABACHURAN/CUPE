@@ -1,6 +1,6 @@
 # CUPE Competitive Benchmark Suite (CBS)
 
-Status: Build 2 built-in paired benchmark runner, CLI and regression tests committed; no external competitive results yet. Baseline: CUPE alpha.3 Build 6, merge commit 41d690c0ba2cd1c7bfe4e3028f8b0b17309d724d. Extends [benchmark protocol](../../docs/benchmark-protocol.md). No main or Toolbox changes, no added dependencies.
+Status: Build 4 browser lab committed; desktop comparison completed (see reports); browser integration CI and physical Android testing pending. Baseline: CUPE alpha.3 Build 6, merge commit 41d690c0ba2cd1c7bfe4e3028f8b0b17309d724d. Extends [benchmark protocol](../../docs/benchmark-protocol.md). No main or Toolbox changes. Doxa is approved as a benchmark-only dependency.
 
 ## Tracks
 
@@ -62,3 +62,14 @@ Run `node --test benchmarks/competitive/runner.test.js` or `npm test`.
 Timing includes output allocation, Doxa input/output copies and cleanup, and CUPE runtime execution; module initialization is separate. Doxa call-only time is diagnostic and is not the primary comparator. Fixture generation, hashing, quality scoring and parity are outside timing. Record errors, border/interior mismatches and ink scores; no physical memory claim from tracked bytes or WASM heap capacity. Configuration order is fixed and this is one hosted Linux/Node session, not browser/Android evidence. No universal exactness or superiority claim.
 
 CI [desktop workflow](https://github.com/BABACHURAN/CUPE/actions/workflows/cbs-desktop.yml) downloads the previously verified artifact (run 47708234980), so it uses identical binary bytes rather than a fresh build. The artifact has a finite retention period. Reports are uploaded even on benchmark failure. For manual execution, extract that artifact to doxa-build and run `node benchmarks/competitive/external-desktop.mjs doxa-build doxa-results`. No package installation needed. The script exits nonzero for mismatches or failed runs, while preserving reports.
+
+
+## Build 4: browser lab
+
+The [browser lab](browser/index.html) runs the paired benchmark in a dedicated module worker. It verifies local Doxa WASM and JS file hashes against the compatibility artifact, imports the local JS module and supplies the verified WASM bytes. Use only the unchanged packaged files from the CI artifact; the JS import is a separate local load. Every run creates a new worker and a fresh Doxa instance. Cancel terminates the worker, including synchronous WASM execution, and discards incomplete results. The UI exports completed reports only. Termination is not cooperative WASM cancellation.
+
+The [browser CI](https://github.com/BABACHURAN/CUPE/actions/workflows/cbs-browser.yml) packages all necessary source and verified external files into the cbs-browser-lab artifact and attempts a real headless Chrome smoke test (cancel, retry, 1 MP parity, report availability). Package provenance includes source SHA, toolchain information and binary hashes. CI does not substitute for physical Android testing.
+
+Extract the package, open CMD in the extracted folder and run `python -m http.server 8080 --bind 127.0.0.1`. Desktop: open http://localhost:8080/benchmarks/competitive/browser/ in Chrome. Android: USB connect, use `adb reverse tcp:8080 tcp:8080` (select device with -s or -t when needed), open the same localhost address. Secure context required for Web Crypto. No public internet needed; local HTTP server must remain reachable. This package has no service worker and does not establish standalone offline reload.
+
+Start with 1 MP and 10 measured pairs, production schedule. Export JSON before selecting another size. Actual browser RAM requires separate controlled single-engine sessions; paired worker timings and WASM heap capacity are not physical RAM comparisons. Physical 2 GB tests remain unavailable unless suitable hardware is found.
