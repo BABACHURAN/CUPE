@@ -33,3 +33,11 @@ Extract Embedded Images; Batch Image Resizer; Image Format Converter; Word to PD
 
 ## Foundation
 Architecture, benchmark protocol and independent testing playground. Implementation requires architecture approval. No performance claims or production integration yet.
+
+## License and branding
+
+CUPE software is licensed under the [MIT License](LICENSE). Copyright © 2026 Chirag (BABACHURAN).
+
+CUPE™ branding is subject to the separate [branding policy](BRANDING.md). See [copyright](COPYRIGHT.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
+
+Official assets: [logo](docs/assets/cupe-logo.svg) · [banner](docs/assets/cupe-banner.svg) · [favicon](docs/assets/favicon.svg).
