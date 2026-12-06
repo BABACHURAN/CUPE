@@ -1,6 +1,6 @@
 # CUPE Competitive Benchmark Suite (CBS)
 
-Status: Build 1 deterministic fixture generator and regression tests committed; no competitive results yet. Baseline: CUPE alpha.3 Build 6, merge commit 41d690c0ba2cd1c7bfe4e3028f8b0b17309d724d. Extends [benchmark protocol](../../docs/benchmark-protocol.md). No main or Toolbox changes, no added dependencies.
+Status: Build 2 built-in paired benchmark runner, CLI and regression tests committed; no external competitive results yet. Baseline: CUPE alpha.3 Build 6, merge commit 41d690c0ba2cd1c7bfe4e3028f8b0b17309d724d. Extends [benchmark protocol](../../docs/benchmark-protocol.md). No main or Toolbox changes, no added dependencies.
 
 ## Tracks
 
@@ -38,3 +38,18 @@ CUPE alpha.3 remains stable. CBS is experimental and not a production integratio
 `makeFixture({kind, width, height, seed: 12345, withMask: false})` in [fixtures.js](fixtures.js) returns versioned row-major grayscale bytes and an optional ink mask (1 = intended ink, 0 = background). Six kinds: uniform, gradient, edge, noise, document and shadowed. The final two use synthetic text-like strokes, not actual characters; they are useful for segmentation checks, not OCR evaluation. The seeded xorshift32 generator and integer intensity rules are deterministic. The default omits the mask to avoid a second full-image allocation. Maximum 16,777,216 pixels per fixture; no resizing. Generate outside timed kernel sections and retain only the needed fixture. Encoded image fixtures, hash-bearing benchmark reports and a browser runner are not yet implemented.
 
 Run `node --test benchmarks/competitive/fixtures.test.js` or the repository-wide `npm test`. 
+
+
+## Build 2: paired benchmark runner
+
+From the repository root with Node.js 22 or 24:
+
+```sh
+node benchmarks/competitive/run.mjs --kind shadowed --width 1000 --height 1000 --warmups 2 --runs 10
+```
+
+Redirect stdout to a JSON file outside the repository if desired; progress is printed to stderr. Example Windows CMD: append `> "%TEMP%\cupe-cbs-report.json"`. The CLI attempts to record git revision and dirty status (null if unavailable), plus host OS, CPU and RAM. Other flags: --seed, --budget (MiB), --radius. Run one fixture per invocation. Default 64 MiB per engine; the retained input, optional mask, and comparison output are outside that budget. Large fixtures can consume more browser/process memory than the tracked allocation.
+
+The runner alternates rolling/banded order, excludes two warmup rounds from default timing summaries, records each measured timing and tracked allocation, computes interpolated median and IQR, compares every paired output pixel, and reports synthetic ink precision/recall/F1 for labeled fixtures. Failed engine runs are recorded with an error, and the CLI exits nonzero for any failure or pixel mismatch, including warmups. Aborted runs reject without a complete report; browser termination or OOM cannot be captured by this runner. Fixture generation, hashing, scoring and comparison are outside timed sections; cooperative yields remain inside. These are warm kernel results only, not end-to-end measurements or an independent external comparison. Browser UI, external adapters, encoded fixtures, cold-start and browser PSS automation remain pending.
+
+Run `node --test benchmarks/competitive/runner.test.js` or `npm test`.
