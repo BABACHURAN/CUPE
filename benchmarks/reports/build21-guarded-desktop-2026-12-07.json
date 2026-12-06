@@ -1,0 +1,212 @@
+{
+  "schemaVersion": 1,
+  "dateIST": "2026-12-07",
+  "revision": "40cce623b75c0ed811bb62dbef630263c13aa394",
+  "runId": 47714797897,
+  "artifactId": 16014178699,
+  "correctnessRun": 47714674913,
+  "baselineBlob": "c512c5d43892a06e51851b24bdb4cf94d772b08e",
+  "warmups": 2,
+  "runs": 16,
+  "configurations": [
+    {
+      "width": 1000,
+      "height": 1000,
+      "baseline": "alpha3",
+      "summary": {
+        "baselineMs": {
+          "median": 9.356328500000018,
+          "best": 9.263047999999998,
+          "min": 9.263047999999998,
+          "max": 12.221733999999998,
+          "iqr": 0.16383649999998084,
+          "count": 16
+        },
+        "guardedMs": {
+          "median": 7.702809000000016,
+          "best": 7.59217799999999,
+          "min": 7.59217799999999,
+          "max": 10.796582999999998,
+          "iqr": 0.22877400000000137,
+          "count": 16
+        },
+        "pairedBaselineOverGuarded": {
+          "median": 1.2181179157845896,
+          "best": 1.0219027631242203,
+          "min": 1.0219027631242203,
+          "max": 1.5865407220332364,
+          "iqr": 0.02306872547128669,
+          "count": 16
+        },
+        "comparedPixels": 16000000,
+        "mismatchedPixels": 0
+      }
+    },
+    {
+      "width": 1000,
+      "height": 1000,
+      "baseline": "doxa",
+      "summary": {
+        "baselineMs": {
+          "median": 5.687055500000042,
+          "best": 5.084479999999985,
+          "min": 5.084479999999985,
+          "max": 17.881467999999927,
+          "iqr": 1.2015127500000915,
+          "count": 16
+        },
+        "guardedMs": {
+          "median": 7.717150500000059,
+          "best": 7.161731000000032,
+          "min": 7.161731000000032,
+          "max": 12.080331999999999,
+          "iqr": 0.9272309999999493,
+          "count": 16
+        },
+        "pairedBaselineOverGuarded": {
+          "median": 0.7276670569085245,
+          "best": 0.7029347595908948,
+          "min": 0.7029347595908948,
+          "max": 1.842321554948328,
+          "iqr": 0.06875026759736236,
+          "count": 16
+        },
+        "comparedPixels": 16000000,
+        "mismatchedPixels": 0
+      }
+    },
+    {
+      "width": 1500,
+      "height": 2000,
+      "baseline": "alpha3",
+      "summary": {
+        "baselineMs": {
+          "median": 26.620845999999915,
+          "best": 26.489054000000124,
+          "min": 26.489054000000124,
+          "max": 28.826759000000038,
+          "iqr": 1.1606994999998506,
+          "count": 16
+        },
+        "guardedMs": {
+          "median": 21.47899749999999,
+          "best": 21.26915699999995,
+          "min": 21.26915699999995,
+          "max": 25.278845000000047,
+          "iqr": 1.2091927500000565,
+          "count": 16
+        },
+        "pairedBaselineOverGuarded": {
+          "median": 1.2380348688225284,
+          "best": 1.1354859521231373,
+          "min": 1.1354859521231373,
+          "max": 1.278328379446345,
+          "iqr": 0.014792078769996886,
+          "count": 16
+        },
+        "comparedPixels": 48000000,
+        "mismatchedPixels": 0
+      }
+    },
+    {
+      "width": 1500,
+      "height": 2000,
+      "baseline": "doxa",
+      "summary": {
+        "baselineMs": {
+          "median": 15.524114000000054,
+          "best": 15.321374999999989,
+          "min": 15.321374999999989,
+          "max": 21.610019000000193,
+          "iqr": 1.1173227500003122,
+          "count": 16
+        },
+        "guardedMs": {
+          "median": 21.48842149999996,
+          "best": 21.33901199999991,
+          "min": 21.33901199999991,
+          "max": 23.85933100000011,
+          "iqr": 0.49992074999977376,
+          "count": 16
+        },
+        "pairedBaselineOverGuarded": {
+          "median": 0.7228610490318016,
+          "best": 0.7139895656900435,
+          "min": 0.7139895656900435,
+          "max": 1.0072536649365522,
+          "iqr": 0.022312720653357654,
+          "count": 16
+        },
+        "comparedPixels": 48000000,
+        "mismatchedPixels": 0
+      }
+    },
+    {
+      "width": 3072,
+      "height": 4080,
+      "baseline": "alpha3",
+      "summary": {
+        "baselineMs": {
+          "median": 114.12691300000006,
+          "best": 112.17249400000037,
+          "min": 112.17249400000037,
+          "max": 124.58587799999987,
+          "iqr": 4.871483500000409,
+          "count": 16
+        },
+        "guardedMs": {
+          "median": 91.39689449999992,
+          "best": 90.61463399999957,
+          "min": 90.61463399999957,
+          "max": 96.02674000000025,
+          "iqr": 3.261488749999785,
+          "count": 16
+        },
+        "pairedBaselineOverGuarded": {
+          "median": 1.2470830906994759,
+          "best": 1.1844679366055344,
+          "min": 1.1844679366055344,
+          "max": 1.3640111887433746,
+          "iqr": 0.033514415900482986,
+          "count": 16
+        },
+        "comparedPixels": 200540160,
+        "mismatchedPixels": 0
+      }
+    },
+    {
+      "width": 3072,
+      "height": 4080,
+      "baseline": "doxa",
+      "summary": {
+        "baselineMs": {
+          "median": 65.5491735000005,
+          "best": 63.934901999999056,
+          "min": 63.934901999999056,
+          "max": 69.41447100000005,
+          "iqr": 4.398166999999603,
+          "count": 16
+        },
+        "guardedMs": {
+          "median": 98.11715499999991,
+          "best": 97.28510199999982,
+          "min": 97.28510199999982,
+          "max": 105.81804100000045,
+          "iqr": 4.266540250000844,
+          "count": 16
+        },
+        "pairedBaselineOverGuarded": {
+          "median": 0.6606786918447589,
+          "best": 0.629281566838666,
+          "min": 0.629281566838666,
+          "max": 0.7043490473869809,
+          "iqr": 0.018417705791770156,
+          "count": 16
+        },
+        "comparedPixels": 200540160,
+        "mismatchedPixels": 0
+      }
+    }
+  ],
+  "note": "Summary extracted from CI log; full samples and environment in artifact. No Android or PSS evidence."
+}
