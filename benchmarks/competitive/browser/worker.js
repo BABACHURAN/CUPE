@@ -14,7 +14,7 @@ self.onmessage=async({data:options})=>{
   try{
     self.postMessage({type:"stage",text:"Verifying local Doxa assets"});
     const started=performance.now();
-    const wasm=options.baseline==="alpha3"?null:await verified("doxa.wasm",expected.wasm);
+    const wasm=options.baseline!=="doxa"?null:await verified("doxa.wasm",expected.wasm);
     if(wasm)await verified("doxa.mjs",expected.glue);
     const verificationMs=performance.now()-started;
     // Local immutable package: import from its original URL for Emscripten URL resolution.
