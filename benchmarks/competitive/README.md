@@ -1,6 +1,6 @@
 # CUPE Competitive Benchmark Suite (CBS)
 
-Status: protocol only; no competitive results yet. Baseline: CUPE alpha.3 Build 6, merge commit 41d690c0ba2cd1c7bfe4e3028f8b0b17309d724d. Extends [benchmark protocol](../../docs/benchmark-protocol.md). No main or Toolbox changes, no added dependencies.
+Status: Build 1 deterministic fixture generator and regression tests committed; no competitive results yet. Baseline: CUPE alpha.3 Build 6, merge commit 41d690c0ba2cd1c7bfe4e3028f8b0b17309d724d. Extends [benchmark protocol](../../docs/benchmark-protocol.md). No main or Toolbox changes, no added dependencies.
 
 ## Tracks
 
@@ -31,3 +31,10 @@ Candidate external implementations (including Leptonica or an independently main
 5. Publish raw anonymized reports, scripts, plots and limitations. Do not claim superiority until comparable evidence exists.
 
 CUPE alpha.3 remains stable. CBS is experimental and not a production integration or beta.1 release.
+
+
+## Build 1: fixture API
+
+`makeFixture({kind, width, height, seed: 12345, withMask: false})` in [fixtures.js](fixtures.js) returns versioned row-major grayscale bytes and an optional ink mask (1 = intended ink, 0 = background). Six kinds: uniform, gradient, edge, noise, document and shadowed. The final two use synthetic text-like strokes, not actual characters; they are useful for segmentation checks, not OCR evaluation. The seeded xorshift32 generator and integer intensity rules are deterministic. The default omits the mask to avoid a second full-image allocation. Maximum 16,777,216 pixels per fixture; no resizing. Generate outside timed kernel sections and retain only the needed fixture. Encoded image fixtures, hash-bearing benchmark reports and a browser runner are not yet implemented.
+
+Run `node --test benchmarks/competitive/fixtures.test.js` or the repository-wide `npm test`. 
