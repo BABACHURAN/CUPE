@@ -1,19 +1,20 @@
-import {planSauvola} from "../src/image/sauvola.js";
+import {planSauvola,planRollingSauvola} from "../src/image/sauvola.js";
 import {snapshotImage,planDecode} from "../src/image/inspect.js";
 const $=id=>document.getElementById(id),MIB=1048576;
 let file=null,worker=null,output=null,report=null,busy=false,job=0,preparing=false,cancelRequested=false;
-const controls=["file","sample","budget","decodeBudget","radius","k","reference","runs"];
+const controls=["file","sample","engine","budget","decodeBudget","radius","k","reference","runs"];
 const mib=n=>(n/MIB).toFixed(2)+" MiB";
 function lock(value){busy=value;for(const id of controls)$(id).disabled=value;$("run").disabled=value||!file;$("cancel").disabled=!value||(!worker&&!preparing)||cancelRequested;$("export").disabled=value||!report;$("save").disabled=value||!output;}
 function clear(){output=null;report=null;$("summary").textContent="";$("report").textContent="No results.";$("after").width=1;$("after").height=1;$("progress").value=0;}
-function settings(){return {decodeBudget:Number($("decodeBudget").value)*MIB,budget:Number($("budget").value)*MIB,reference:Number($("reference").value)*MIB,radius:Number($("radius").value),k:Number($("k").value),runs:Number($("runs").value)};}
+function settings(){return {engine:$("engine").value,decodeBudget:Number($("decodeBudget").value)*MIB,budget:Number($("budget").value)*MIB,reference:Number($("reference").value)*MIB,radius:Number($("radius").value),k:Number($("k").value),runs:Number($("runs").value)};}
 function preflight(w,h,opts){
  const decode=planDecode(w,h,opts.decodeBudget,file.encodedBytes);
- const band=planSauvola(w,h,opts.radius,opts.budget);
- return {decode,band};
+ const band=opts.engine!=="rolling"?planSauvola(w,h,opts.radius,opts.budget):null;
+ const rolling=opts.engine!=="banded"?planRollingSauvola(w,h,opts.budget):null;
+ return {decode,band,rolling};
 }
-function plan(){if(!file)return;try{const opts=settings(),p=preflight(file.w,file.h,opts);$("plan").textContent="Estimated decode working set "+mib(p.decode.estimatedBytes)+" · band height "+p.band.bandRows+" rows · tracked algorithm "+mib(p.band.trackedBytes)+" · full-frame estimate "+mib(file.w*file.h+16*(file.w+1)*(file.h+1))+". Orientation may change band height.";}catch(e){$("plan").textContent=e.message;}}
-for(const id of ["budget","decodeBudget","radius","k","reference","runs"])$(id).addEventListener("change",()=>{clear();plan();lock(false);});
+function plan(){if(!file)return;try{const opts=settings(),p=preflight(file.w,file.h,opts);$("plan").textContent="Estimated decode working set "+mib(p.decode.estimatedBytes)+(p.band?" · banded "+p.band.bandRows+" rows / "+mib(p.band.trackedBytes):"")+(p.rolling?" · rolling "+mib(p.rolling.trackedBytes):"")+" · full-frame estimate "+mib(file.w*file.h+16*(file.w+1)*(file.h+1))+". Orientation may change band height.";}catch(e){$("plan").textContent=e.message;}}
+for(const id of ["engine","budget","decodeBudget","radius","k","reference","runs"])$(id).addEventListener("change",()=>{clear();plan();lock(false);});
 async function loadFile(f){
  if(busy)return;clear();file=null;lock(true);$("cancel").disabled=true;
  const before=$("before");before.width=before.height=1;before.hidden=true;$("plan").textContent="Select an image to estimate allocations.";
@@ -61,7 +62,7 @@ $("run").addEventListener("click",async()=>{
  showOriginal(bitmap);if(cancelRequested)throw Error("Cancelled.");bitmap.close();bitmap=null;preparing=false;
  worker=new Worker("./worker.js",{type:"module"});$("cancel").disabled=false;
  worker.onerror=e=>{if(current===job)finish("Worker failed: "+e.message);};
- worker.onmessage=({data:d})=>{if(current!==job)return;if(d.type==="progress"){$("progress").value=d.value;$("status").textContent=d.stage+" · "+Math.round(d.value*100)+"%";}else if(d.type==="error"){finish(d.message);}else if(d.type==="done"){try{output=new Uint8Array(d.output);report={...d.report,decodeAndGrayscaleMs:decodeMs,decodeOnlyMs,decodePolicy:pre.decode,encodedDimensions:{width:file.w,height:file.h,format:file.format},device:{cores:navigator.hardwareConcurrency??null,memoryGiB:navigator.deviceMemory??null,userAgent:navigator.userAgent}};drawPreview(output,w,h);const b=report.medianMs.banded,r=report.medianMs.reference,p=report.samples.banded[0].trackedBytes;$("summary").textContent="Banded median "+b.toFixed(1)+" ms · "+mib(p)+" tracked"+(r===null?" · Reference "+report.referenceStatus:" · Reference median "+r.toFixed(1)+" ms · "+report.mismatchedPixelsAcrossRuns+" pixel mismatches across runs");$("report").textContent=JSON.stringify(report,null,2);$("progress").value=1;finish(report.mismatchedPixelsAcrossRuns>0?"Completed: parity FAILED.":"Completed.");}catch(e){clear();finish(e.message);}}};
+ worker.onmessage=({data:d})=>{if(current!==job)return;if(d.type==="progress"){$("progress").value=d.value;$("status").textContent=d.stage+" · "+Math.round(d.value*100)+"%";}else if(d.type==="error"){finish(d.message);}else if(d.type==="done"){try{output=new Uint8Array(d.output);report={...d.report,decodeAndGrayscaleMs:decodeMs,decodeOnlyMs,decodePolicy:pre.decode,encodedDimensions:{width:file.w,height:file.h,format:file.format},device:{cores:navigator.hardwareConcurrency??null,memoryGiB:navigator.deviceMemory??null,userAgent:navigator.userAgent}};drawPreview(output,w,h);$("summary").textContent=Object.entries(report.medianMs).map(([mode,ms])=>mode+": "+ms.toFixed(1)+" ms / "+mib(report.samples[mode][0].trackedBytes)+" tracked").join(" · ")+" · Reference "+report.referenceStatus+(report.mismatchedPixelsAcrossRuns===null?"":" · "+report.mismatchedPixelsAcrossRuns+" pixel mismatches across pairs");$("report").textContent=JSON.stringify(report,null,2);$("progress").value=1;finish(report.mismatchedPixelsAcrossRuns>0?"Completed: parity FAILED.":"Completed.");}catch(e){clear();finish(e.message);}}};
  worker.postMessage({input:gray.buffer,w,h,...opts},[gray.buffer]);$("status").textContent="Processing…";
  }catch(e){preparing=false;finish(cancelRequested?"Cancelled.":e.name==="InvalidStateError"?"Snapshot decode failed. Choose a valid local image and retry.":e.message);}finally{bitmap?.close();if(canvas){canvas.width=canvas.height=1;}}
 });
