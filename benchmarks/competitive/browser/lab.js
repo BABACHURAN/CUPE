@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);
 let worker=null,report=null;
-const controls=["size","schedule","runs","run"];
+const controls=["size","baseline","schedule","runs","run"];
 function busy(value){
   for(const id of controls)$(id).disabled=value;
   $("cancel").disabled=!value;$("save").disabled=value||!report;
@@ -9,7 +9,7 @@ function stop(){worker?.terminate();worker=null;busy(false);}
 function show(r){
   const table=document.createElement("table");
   const rows=[["Engine","Median (ms)","IQR (ms)","Successful runs"]];
-  for(const [name,s] of Object.entries(r.summary.engines))rows.push([name,s.medianMs?.toFixed(2)??"N/A",s.iqrMs?.toFixed(2)??"N/A",s.completed+"/"+r.runs]);
+  for(const [name,s] of Object.entries(r.summary.engines))rows.push([name==="cupe"?"Build 2.1 guarded":name,s.medianMs?.toFixed(2)??"N/A",s.iqrMs?.toFixed(2)??"N/A",s.completed+"/"+r.runs]);
   rows.forEach((row,i)=>{
     const tr=document.createElement("tr");
     for(const v of row){const cell=document.createElement(i?"td":"th");cell.textContent=v;if(!i)cell.scope="col";tr.append(cell);}
@@ -49,7 +49,7 @@ $("run").addEventListener("click",()=>{
       }
     };
     current.postMessage({fixture:{kind:"shadowed",width,height,seed:42,withMask:true},runs,warmups,
-      cooperative:$("schedule").value==="cooperative",revision:"CBS-browser-build-4"});
+      baseline:$("baseline").value,cooperative:$("schedule").value==="cooperative",revision:"CBS-build21-browser-1"});
   }catch(e){$("status").textContent=String(e.message??e);stop();}
 });
 $("cancel").addEventListener("click",()=>{
@@ -59,7 +59,7 @@ $("cancel").addEventListener("click",()=>{
 $("save").addEventListener("click",()=>{
   if(!report)return;
   const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
-  const a=document.createElement("a");a.href=url;a.download="cupe-cbs-"+report.fixture.width+"x"+report.fixture.height+"-"+Date.now()+".json";
+  const a=document.createElement("a");a.href=url;a.download="cupe-build21-"+report.baseline+"-"+report.fixture.width+"x"+report.fixture.height+"-"+Date.now()+".json";
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 busy(false);
