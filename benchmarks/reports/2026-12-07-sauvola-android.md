@@ -17,7 +17,7 @@ Source: user-supplied screenshots of Image Lab build 1 JSON reports. Device attr
 | Reference tracked bytes | 44,266,704 | 44,266,704 |
 | Battery at screenshot | 13% | 79% |
 
-Tracked allocation reduction: 62.1237% (27,500,640 bytes, approximately 26.23 MiB). Median time overhead: 20.65% in the single-run session; 9.36% in the five-run session.
+Tracked allocation reduction: 62.1249% (27,500,640 bytes, approximately 26.23 MiB). Median time overhead: 20.65% in the single-run session; 9.36% in the five-run session.
 
 Device B paired samples in ms (execution order alternates):
 - Banded: 271.5, 271.9, 244.1, 261.7, 259.7
