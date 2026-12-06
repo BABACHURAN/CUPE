@@ -15,12 +15,10 @@ self.onmessage=async({data:options})=>{
     self.postMessage({type:"stage",text:"Verifying local Doxa assets"});
     const started=performance.now();
     const wasm=await verified("doxa.wasm",expected.wasm);
-    const glue=await verified("doxa.mjs",expected.glue);
+    await verified("doxa.mjs",expected.glue);
     const verificationMs=performance.now()-started;
-    // Import the exact verified JS bytes, not a second network response.
-    const url=URL.createObjectURL(new Blob([glue],{type:"text/javascript"}));
-    let factory;
-    try{factory=(await import(url)).default;}finally{URL.revokeObjectURL(url);}
+    // Local immutable package: import from its original URL for Emscripten URL resolution.
+    const factory=(await import("./vendor/doxa.mjs")).default;
     const t=performance.now();
     const module=await factory({wasmBinary:wasm});
     const moduleInitMs=performance.now()-t;
