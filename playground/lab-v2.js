@@ -35,3 +35,6 @@ $("run").onclick=()=>{
 $("cancel").onclick=()=>{if(active)finish(active,"Cancelled; workers terminated.");};
 $("download").onclick=()=>{if(!report)return;const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="cupe-smoke-report.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 if("serviceWorker" in navigator){navigator.serviceWorker.register("../sw.js",{updateViaCache:"none"}).then(()=>navigator.serviceWorker.ready).then(()=>{$("offline").textContent="Offline cache installed. Reload in airplane mode to verify.";}).catch(()=>{$("offline").textContent="Offline cache unavailable.";});}else $("offline").textContent="Offline cache unsupported.";
+
+$("status").textContent="Ready — build 2.";
+$("run").disabled=false;
