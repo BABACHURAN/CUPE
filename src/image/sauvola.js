@@ -151,8 +151,8 @@ export async function sauvolaRollingLegacy(input,w,h,ctx,options={}){
 }
 
 // Build 5: synchronous row kernel, fused vertical updates, branch-free interior.
-// Keep the exact arithmetic order of the threshold (no reciprocal or approximate sqrt).
-function rollingRow(input,out,cols,squares,w,h,y,r,k,R){
+// Build 2 candidate: squared threshold, gated on exact alpha.3 reference parity.
+function rollingRow(input,out,cols,squares,w,h,y,r,omk,c){
  const leaving=y-r-1,entering=y+r;
  if(y>0){
   if(leaving>=0&&entering<h){
@@ -176,8 +176,9 @@ function rollingRow(input,out,cols,squares,w,h,y,r,k,R){
  for(;x<leftEnd;x++){
   if(x>0&&x+r<w){sum+=cols[x+r];square+=squares[x+r];}
   const n=rows*Math.min(w,x+r+1);
-  const mean=sum/n,second=square/n,std=Math.sqrt(Math.max(0,second-mean*mean));
-  out[offset+x]=input[offset+x]>mean*(1+k*(std/R-1))?255:0;
+  const mean=sum/n,second=square/n,variance=Math.max(0,second-mean*mean);
+  const A=input[offset+x]-mean*omk;
+  out[offset+x]=(A>0&&A*A>c*mean*mean*variance)?255:0;
  }
  // Interior: constant window population, both entering and leaving in range.
  // x=r is special: the left edge has not yet started leaving.
@@ -185,25 +186,29 @@ function rollingRow(input,out,cols,squares,w,h,y,r,k,R){
  if(x<interiorEnd){
   if(x>0){sum+=cols[x+r];square+=squares[x+r];}
   const n=rows*(2*r+1);
-  let mean=sum/n,second=square/n,std=Math.sqrt(Math.max(0,second-mean*mean));
-  out[offset+x]=input[offset+x]>mean*(1+k*(std/R-1))?255:0;
+  let mean=sum/n,second=square/n,variance=Math.max(0,second-mean*mean);
+  let A=input[offset+x]-mean*omk;
+  out[offset+x]=(A>0&&A*A>c*mean*mean*variance)?255:0;
   for(x++;x<interiorEnd;x++){
    const a=x-r-1,b=x+r;
    sum+=cols[b]-cols[a];square+=squares[b]-squares[a];
-   mean=sum/n;second=square/n;std=Math.sqrt(Math.max(0,second-mean*mean));
-   out[offset+x]=input[offset+x]>mean*(1+k*(std/R-1))?255:0;
+   mean=sum/n;second=square/n;variance=Math.max(0,second-mean*mean);
+   A=input[offset+x]-mean*omk;
+   out[offset+x]=(A>0&&A*A>c*mean*mean*variance)?255:0;
   }
  }
  // Right edge, including narrow images with overlapping edge regions.
  for(;x<w;x++){
   if(x>0){const a=x-r-1,b=x+r;if(a>=0){sum-=cols[a];square-=squares[a];}if(b<w){sum+=cols[b];square+=squares[b];}}
   const n=rows*(Math.min(w,x+r+1)-Math.max(0,x-r));
-  const mean=sum/n,second=square/n,std=Math.sqrt(Math.max(0,second-mean*mean));
-  out[offset+x]=input[offset+x]>mean*(1+k*(std/R-1))?255:0;
+  const mean=sum/n,second=square/n,variance=Math.max(0,second-mean*mean);
+  const A=input[offset+x]-mean*omk;
+  out[offset+x]=(A>0&&A*A>c*mean*mean*variance)?255:0;
  }
 }
 export async function sauvolaRolling(input,w,h,ctx,options={}){
  const {radius:r,k,R}=validate(input,w,h,options),{signal,reserve,reportProgress}=ctx;
+ const omk=1-k,c=(k*k)/(R*R);
  const plan=planRollingSauvola(w,h,options.budgetBytes??64*MIB);
  const fixed=options.yieldRows;
  const sliceMs=options.sliceMs??32;
@@ -223,7 +228,7 @@ export async function sauvolaRolling(input,w,h,ctx,options={}){
   }
   for(let y=0;y<h;y++){
    signal.throwIfAborted();
-   rollingRow(input,out,cols,squares,w,h,y,r,k,R);
+   rollingRow(input,out,cols,squares,w,h,y,r,omk,c);
    if(y+1===h||(fixed!==undefined?(y+1)%fixed===0:((y+1)%16===0&&performance.now()-last>=sliceMs))){
     reportProgress((y+1)/h);
     if(y+1<h){await new Promise(resolve=>setTimeout(resolve,0));last=performance.now();}
