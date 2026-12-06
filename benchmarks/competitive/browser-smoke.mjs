@@ -66,7 +66,15 @@ try{
   const external=JSON.parse(await evaluate('document.getElementById("raw").textContent'));
   assert.equal(external.baseline,"doxa");assert.equal(external.summary.mismatchedPixels,0);assert.equal(external.summary.comparedPixels,1000000);
   console.log("DOXA_SMOKE "+JSON.stringify(external.summary));
-  for(const engine of ["alpha3","cupe","doxa"]){
+  await evaluate('document.getElementById("baseline").value="toolbox";document.getElementById("run").click()');
+  for(let i=0;i<300;i++){if(await evaluate('!document.getElementById("run").disabled'))break;await delay(100);}
+  assert.equal(await evaluate('document.getElementById("status").textContent'),"Completed: Toolbox comparison");
+  const toolbox=JSON.parse(await evaluate('document.getElementById("raw").textContent'));
+  assert.equal(toolbox.baseline,"toolbox");assert.equal(toolbox.exactExpected,false);assert.equal(toolbox.summary.comparedPixels,1000000);
+  assert.ok(Number.isFinite(toolbox.rounds.at(-1).samples.toolbox.ink.f1));
+  assert.ok(toolbox.rounds.at(-1).samples.toolbox.estimatedArrayBytes>0);
+  console.log("TOOLBOX_SMOKE "+JSON.stringify(toolbox.summary));
+  for(const engine of ["alpha3","cupe","doxa","toolbox"]){
     const result=await evaluate(`new Promise((resolve,reject)=>{const w=new Worker("./memory-worker.js",{type:"module"});w.onerror=e=>{w.terminate();reject(Error(e.message));};w.onmessage=({data:d})=>{if(d.type==="done"){w.terminate();resolve(d.report);}};w.postMessage({engine:${JSON.stringify(engine)},smoke:true});})`);
     assert.equal(result.complete,true,result.error);
     assert.equal(result.samples.length,2);
