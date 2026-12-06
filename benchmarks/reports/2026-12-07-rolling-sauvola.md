@@ -1,0 +1,59 @@
+# Rolling Sauvola benchmark — 2026-12-07 IST
+
+## Scope and evidence
+
+Manual Android browser benchmark reports supplied as screenshots, on the reported 4 GB test phone. Physical RAM and input hashes were not independently recorded; within each comparison the engines shared the same decoded grayscale input. Build 5 regression [run #60](https://github.com/BABACHURAN/CUPE/actions/runs/47696460310) passed. [Development PR #2](https://github.com/BABACHURAN/CUPE/pull/2).
+
+All tests use radius 15, k=0.2, R=128. Algorithm timing includes cooperative yields but excludes decoding, preview, transfer and comparison. Allocations include tracked output and scratch only, excluding input, retained comparison outputs, decoder, browser and GC overhead. Full-frame figures for the large image are calculated, not measured. These tests do not establish a speed advantage over the actual Toolbox scanner.
+
+## Build 5: optimized rolling vs banded
+
+3072 × 4080 JPEG (12,533,760 pixels); 64 MiB per-engine algorithm budget; 128 MiB estimated decode budget; reference disabled. Five repetitions, alternating engine order.
+
+![Paired processing times](assets/2026-12-07-rolling/paired-timings.svg)
+
+| Repetition | Banded (ms) | Rolling (ms) |
+|---|---:|---:|
+| 1 | 495.0 | 461.4 |
+| 2 | 516.6 | 433.8 |
+| 3 | 480.8 | 396.3 |
+| 4 | 473.9 | 392.2 |
+| 5 | 488.2 | 395.0 |
+| Median | 488.2 | 396.3 |
+
+Rolling won all five paired repetitions. Median time reduction: 18.82%; speed ratio 1.23×. Zero reported mismatches across 62,668,800 pixel comparisons.
+
+![Tracked allocation](assets/2026-12-07-rolling/tracked-allocation.svg)
+
+| Engine | Tracked bytes | MiB |
+|---|---:|---:|
+| Full-frame (calculated) | 213,188,368 | 203.31 |
+| Banded | 67,061,072 | 63.95 |
+| Rolling | 12,582,912 | 12.00 |
+
+Rolling scratch: 49,152 bytes (48 KiB). Reduction vs banded: 81.24%; vs calculated full-frame: 94.10%. Decode and grayscale: 442.7 ms; decode policy estimate 121,737,940 bytes.
+
+## Build 5 vs retained Build 4 rolling
+
+16 MiB algorithm budget; 128 MiB decode policy; full-frame reference disabled. Five paired repetitions per input.
+
+![Controlled rolling optimization](assets/2026-12-07-rolling/rolling-optimization-paired.svg)
+
+| Input | Build 4 samples (ms) | Build 5 samples (ms) | Median legacy / optimized (ms) |
+|---|---|---|---|
+| 1080 × 2408 PNG | 260.2, 244.5, 233.7, 226.9, 228.3 | 103.0, 97.5, 84.3, 81.7, 81.1 | 233.7 / 84.3 |
+| 3072 × 4080 JPEG | 742.6, 856.5, 799.3, 795.8, 795.8 | 420.4, 414.8, 393.4, 395.4, 412.1 | 795.8 / 412.1 |
+
+Median time reductions: 63.93% and 48.22%. Tracked allocations unchanged at 2,617,920 and 12,582,912 bytes respectively. Zero mismatches across 75,672,000 combined pixel comparisons.
+
+## Build 4 baseline
+
+1080 × 2408 sample, five repetitions each, reference enabled: rolling median 248.5 ms, banded 112.2 ms, full-frame 108.1 ms; tracked bytes 2,617,920, 16,766,064 and 44,266,704 respectively. Zero mismatches for rolling vs banded and rolling vs reference (26,006,400 comparisons). Large-image rolling-only median 796.5 ms, five runs (740.0, 833.1, 796.5, 796.2, 836.2), tracked 12,582,912 bytes; parity not measured in that session.
+
+![Historical speed evolution](assets/2026-12-07-rolling/rolling-speed-history.svg)
+
+Historical sessions are not controlled comparisons; use the same-session results above for speed claims.
+
+## Interpretation and remaining validation
+
+Optimized rolling is a promising default for the tested workload, with banded retained as an alternative. Large-image pixel parity against banded is verified in the reported session; full-frame comparison for that large image was disabled. Wider fixtures, other devices, actual peak browser RAM, streaming PNG export, offline Build 5 validation and Toolbox baseline comparisons remain pending. No personal notebook image is published with these charts. No production integration.
