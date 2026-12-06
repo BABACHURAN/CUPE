@@ -1,0 +1,37 @@
+name: CBS guarded squared threshold
+on:
+  push:
+    branches: [dev-cbs-build21-guarded]
+    paths:
+      - '.github/workflows/cbs-guarded.yml'
+      - 'benchmarks/competitive/guarded-*'
+      - 'src/image/sauvola.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Full correctness gate before timing
+        run: npm test
+      - uses: actions/download-artifact@v4
+        with:
+          name: cbs-doxa-compatibility
+          path: doxa-build
+          run-id: 47708234980
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Paired desktop benchmark
+        run: node benchmarks/competitive/guarded-desktop.mjs doxa-build guarded-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cbs-guarded-results
+          path: guarded-results/
+          if-no-files-found: warn
