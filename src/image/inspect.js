@@ -54,14 +54,29 @@ export function inspectHeader(a){
 export async function inspectImage(blob){
  return inspectHeader(new Uint8Array(await blob.slice(0,HEADER_LIMIT).arrayBuffer()));
 }
+// Own the encoded bytes immediately: Android picker File handles can expire.
+// This is a single source read; no full-resolution pixel decode occurs here.
+export const MAX_ENCODED_BYTES = 32 * 1024 * 1024;
+export async function snapshotImage(source){
+ if(!source||!Number.isSafeInteger(source.size)||source.size<1)throw Error("Empty image file");
+ if(source.size>MAX_ENCODED_BYTES)throw RangeError("Encoded image exceeds 32 MiB snapshot limit");
+ let buffer;
+ try{buffer=await source.arrayBuffer();}
+ catch(e){throw new Error("File read failed ("+(e.name||"Error")+"). Select the image again from local Downloads or DCIM.",{cause:e});}
+ if(buffer.byteLength!==source.size)throw Error("Incomplete file read. Select the image again.");
+ const meta=inspectHeader(new Uint8Array(buffer,0,Math.min(buffer.byteLength,HEADER_LIMIT)));
+ const type=meta.format==="jpeg"?"image/jpeg":"image/"+meta.format;
+ return {...meta,blob:new Blob([buffer],{type}),encodedBytes:buffer.byteLength};
+}
 // A policy estimate, not a hard browser memory limit. Two RGBA-sized surfaces
 // are allowed for decoder/bitmap overhead; grayscale and strip buffers separate.
-export function planDecode(width,height,budgetBytes){
+export function planDecode(width,height,budgetBytes,encodedBytes=0){
  const {width:w,height:h}=result("image",width,height);
  if(!Number.isSafeInteger(budgetBytes)||budgetBytes<1)throw RangeError("Invalid decode budget");
  if(Math.max(w,h)>16384)throw RangeError("Image side exceeds the experimental 16384 px compatibility limit");
+ if(!Number.isSafeInteger(encodedBytes)||encodedBytes<0||encodedBytes>MAX_ENCODED_BYTES)throw RangeError("Invalid encoded size");
  const pixels=w*h,stripBytes=8*Math.max(w,h)*Math.min(64,Math.min(w,h));
- const estimatedBytes=9*pixels+stripBytes+4*1024*1024;
+ const estimatedBytes=9*pixels+stripBytes+4*1024*1024+encodedBytes;
  if(estimatedBytes>budgetBytes)throw RangeError("Estimated decode working set "+(estimatedBytes/1048576).toFixed(1)+" MiB exceeds selected decode budget "+(budgetBytes/1048576)+" MiB. Choose a larger explicit budget or smaller image.");
- return {pixels,estimatedBytes,stripBytes,budgetBytes};
+ return {pixels,estimatedBytes,stripBytes,budgetBytes,encodedBytes};
 }
