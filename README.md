@@ -6,7 +6,7 @@
 
 Lightweight, offline-first unified document and image processing engine optimized for low-end hardware, with modular architecture and benchmark-driven development.
 
-**v0.1.0 — Foundation (planning)**
+**v0.1.0 — Foundation (in development)**
 
 Target: Android devices with 2–4 GB RAM. Parent: [Chirag's Toolbox](https://github.com/BABACHURAN/chirags-toolbox).
 
@@ -32,7 +32,7 @@ The diagram represents the proposed standalone engine architecture, not implemen
 Extract Embedded Images; Batch Image Resizer; Image Format Converter; Word to PDF; PowerPoint to PDF; Invoice & Receipt Generator; CSV / Excel Converter; ZIP Extractor & Creator; PDF OCR (searchable PDF); Fun Photo Booth; Image Upscaler; Graph & Chart Generator.
 
 ## Foundation
-Architecture, benchmark protocol and independent testing playground. Implementation requires architecture approval. No performance claims or production integration yet.
+Foundation development has started. [Core specification](docs/core-specification.md) · [Playground source](playground/index.html). Initial runtime, synthetic benchmark runner and unit tests are committed. Run `npm test` locally; serve the repository with `npm run serve` and open `/playground/`. Tests and deployment are not yet verified. Actual Toolbox baselines, workers, offline reload caching and algorithm experiments remain pending. No performance claims or production integration yet.
 
 ## License and branding
 
