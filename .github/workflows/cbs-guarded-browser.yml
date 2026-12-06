@@ -8,6 +8,7 @@ on:
       - 'benchmarks/competitive/browser-smoke.mjs'
       - 'benchmarks/competitive/external-pair.js'
       - 'benchmarks/competitive/doxa-adapter.js'
+      - 'benchmarks/competitive/toolbox-adapter.js'
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,7 +32,7 @@ jobs:
         run: |
           mkdir -p cbs-package/benchmarks/competitive/browser/vendor cbs-package/src/core cbs-package/src/image
           cp benchmarks/competitive/browser/{index.html,lab.js,worker.js,memory.html,memory-worker.js} cbs-package/benchmarks/competitive/browser/
-          cp benchmarks/competitive/{fixtures.js,runner.js,external-pair.js,doxa-adapter.js,alpha3-frozen-sauvola.js} cbs-package/benchmarks/competitive/
+          cp benchmarks/competitive/{fixtures.js,runner.js,external-pair.js,doxa-adapter.js,alpha3-frozen-sauvola.js,toolbox-adapter.js} cbs-package/benchmarks/competitive/
           cp src/core/runtime.js cbs-package/src/core/
           cp src/image/sauvola.js cbs-package/src/image/
           cp doxa-build/{doxa.mjs,doxa.wasm,LICENSE,SHA256SUMS,upstream-revision.txt,compiler.txt,toolchain-image.json} cbs-package/benchmarks/competitive/browser/vendor/
@@ -50,5 +51,5 @@ jobs:
           node benchmarks/competitive/browser-smoke.mjs
       - uses: actions/upload-artifact@v4
         with:
-          name: cbs-build21-android-lab
+          name: cbs-build21-android-toolbox-lab
           path: cbs-package/
