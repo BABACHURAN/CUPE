@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CUPE CBS — Browser lab</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101827;color:#f8fafc}*{box-sizing:border-box}body{max-width:780px;margin:auto;padding:20px}h1{font-size:1.5rem}section{border:1px solid #425169;border-radius:12px;padding:16px;margin:16px 0}label{display:block;margin:12px 0 4px}select,button{font:inherit;min-height:44px;border-radius:8px;padding:8px;border:1px solid #64748b;background:#1e293b;color:inherit}select{width:100%}button{margin:6px 4px 6px 0}button:disabled{opacity:.5}#run{background:#1d4ed8}progress{width:100%}p,small{color:#cbd5e1}pre{white-space:pre-wrap;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid #425169}a{color:#93c5fd}:focus-visible{outline:2px solid #93c5fd;outline-offset:2px}
+</style></head><body>
+<h1>CUPE™ Competitive Benchmark Suite</h1><p>Browser lab · Build 4 · CUPE Rolling vs Doxa WASM</p>
+<section><h2>Settings</h2>
+<label for="size">Synthetic shadowed document</label><select id="size"><option value="1000x1000">1 MP — 1000 × 1000</option><option value="1500x2000">3 MP — 1500 × 2000</option><option value="3072x4080">12.53 MP — 3072 × 4080</option></select>
+<label for="schedule">CUPE scheduling</label><select id="schedule"><option value="cooperative">Production — cooperative</option><option value="no-yield">Experimental — no intermediate yields</option></select>
+<label for="runs">Measured pairs</label><select id="runs"><option value="10">10 (recommended)</option><option value="3">3 (quick test)</option><option value="1">1 (smoke test only)</option></select>
+<p>Two warmup pairs; seed 42; window 31; k = 0.2; R = 128. Identical grayscale bytes, no resizing. The 64 MiB CUPE algorithm budget is not a browser memory cap. Doxa has its own WASM heap. Start at 1 MP on low-memory devices.</p>
+<button id="run">Run comparison</button><button id="cancel" disabled>Cancel</button><button id="save" disabled>Export JSON</button>
+<progress id="progress" max="1" value="0" aria-label="Benchmark progress"></progress>
+<p id="status" role="status" aria-live="polite">Ready. Local assets verified when running.</p></section>
+<section><h2>Results</h2><div id="summary">No results yet.</div><details><summary>Raw report</summary><pre id="raw"></pre></details></section>
+<p><small>All processing is local. Requires a secure context (localhost or HTTPS) and local vendor files. No service worker or offline reload cache is included in this lab. Cancel terminates the worker, discarding unfinished results. Timings exclude fixture generation and quality checks; actual browser RAM is not measured here.</small></p>
+<script type="module" src="./lab.js"></script></body></html>
