@@ -1,6 +1,6 @@
 # CBS Build 3 — external competitor selection
 
-Status: research and selection only; external execution not implemented. No dependencies approved or installed.
+Status: Doxa benchmark-only dependency approved; pinned build and compatibility gate committed. Actual execution and results pending CI.
 
 ## Primary candidate: Doxa
 
@@ -21,4 +21,13 @@ Status: research and selection only; external execution not implemented. No depe
 
 ## Execution gate
 
-Obtain explicit approval to introduce benchmark-only Doxa artifacts. Then pin revision and WASM artifact, audit wrapper API and numeric compatibility, implement isolated adapter, and run small fixture parity checks before performance comparisons. No production CUPE or Toolbox dependency changes. No external performance results yet.
+Approval obtained. Pinned source and isolated adapter are committed; run compatibility gate before performance comparisons. No production CUPE or Toolbox dependency changes. No external performance results yet.
+
+
+## Pinned revision and compatibility gate
+
+Source: https://github.com/brandonmpetty/Doxa/tree/f95c0c04a49287d17f53c7582162ef6278309b6f (LICENSE verified CC0 1.0). At this revision Sauvola uses ChanCalc.hpp, two padded int32 column vectors and an all-zero row: nominal auxiliary element storage 8*(width+windowSize)+width bytes (27,896 bytes for 3072 px, window 31). This supersedes the historical 6-byte-per-column observation; excludes vector metadata, allocator overhead and other runtime memory.
+
+The pinned source uses clipped population counts and R=128, but cached reciprocal multiplication rather than division, no variance clamp and different threshold comparison behavior for NaN. Exact floating-point parity is not presumed. Adapter restricts width and height to >=31, <=16,777,216 total pixels, radius=15, k=.2, R=128. It calls upstream Embind directly to explicitly delete the Binarization object and free both WASM buffers; the upstream convenience wrapper lacks explicit deletion of that object. Call timing and adapter-before-cleanup timing are separately named; neither is yet a published speed comparison. Native synchronous WASM is not cooperatively cancellable.
+
+CI workflow cbs-doxa.yml builds the upstream bindings with Emscripten 4.0.10, -O3, SIMD128, modular ES6 and memory growth. The image tag is version pinned, not immutable; the actual image digest and compiler version are captured. Build outputs, license, exact revision and SHA-256 hashes are uploaded as a CI artifact, not committed to main. Small-fixture smoke script compares six deterministic 47x39 images against independent direct-window oracle and reports border/interior mismatches. Any mismatch fails the exact-compatibility gate while retaining the report. This is not a timing or RAM study. Browser execution and broader parity are pending.
