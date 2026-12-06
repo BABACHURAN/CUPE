@@ -99,3 +99,36 @@ User supplied a Build 6 JSON screenshot (started UTC 2026-12-06T20:50:35.729Z) f
 Second device: decode and grayscale 491.9 ms, decode-only 169.8 ms, estimated decode working set 121,737,940 bytes, 64,533-byte maximum raw encoding block, 16,384-byte maximum observed compressor chunk and IDAT payload, 21 IDAT chunks, nominal RGBA canvas avoided 50,135,040 bytes. Streaming was 31.95% lower in export time (1.47× speed ratio) and 72.12% smaller in file size. Identical reported sizes are not independent pixel verification on the second device. One export per method per device; no whole-browser peak RAM or controlled cross-device speed claim.
 
 User explicitly reported that cancellation works after the requested streaming export cancellation test. User subsequently confirmed that saving the PNG again after cancellation succeeded, in response to the request to retry without rerunning Sauvola. Manual export cancellation and recovery accepted. Actual peak RAM profiling and deployed offline Build 6 validation remain pending. No personal image published.
+
+
+## Build 6: Android browser memory profiling (Monitor v2)
+
+Four user-supplied JSON/CSV pairs, model 22071219CI, Android 14, system-visible RAM 3,758,992 KiB. Each session targeted 120 seconds and a 1-second interval, with actual median intervals 3.511–3.621 seconds. All 137 JSON metrics rows match CSV; all per-process PSS/RSS sums reconcile; all samples report stable matching four-process inventories, complete coverage and zero collection errors. Thermal severity 0 throughout. Monitor v1 main-process results are not comparable.
+
+Planned test protocol: same 12.53 MP notebook fixture, idle 0–15 s, workload 15–75 s, recovery thereafter. Engine sessions: 64 MiB algorithm budget, five repetitions per invocation, repeated invocations; export sessions: process once before monitoring and request ten exports without rerunning Sauvola. Exact workload start/stop events, processing repetitions and export completion counts were not independently logged or confirmed. The windows below are defined by sample start timestamp, not verified active computation. Sessions were sequential, not randomized; battery and initial temperatures differed.
+
+![Engine PSS time series](assets/2026-12-07-rolling/android-engine-pss.svg)
+
+| Metric | Rolling | Banded | Streaming PNG | Canvas PNG |
+|---|---:|---:|---:|---:|
+| Complete samples | 35/35 | 34/34 | 34/34 | 34/34 |
+| Workload-window samples | 17 | 16 | 17 | 17 |
+| Idle median PSS (MiB) | 331.92 | 333.80 | 338.16 | 341.59 |
+| Workload median PSS (MiB) | 487.19 | 521.69 | 397.02 | 438.45 |
+| Workload median minus idle median (MiB) | 155.27 | 187.89 | 58.86 | 96.87 |
+| Maximum sampled PSS (MiB) | 526.57 | 536.81 | 442.93 | 691.64 |
+| Maximum sampled summed RSS (MiB) | 667.15 | 677.07 | 591.16 | 916.23 |
+| Last sampled PSS (MiB) | 386.28 | 343.63 | 369.73 | 423.04 |
+| Minimum system available memory (MiB) | 953.59 | 971.50 | 1119.24 | 825.04 |
+| Median sampling interval (s) | 3.511 | 3.621 | 3.571 | 3.582 |
+| Battery (%) | 19 | 19 | 18 | 17 |
+| Initial CPU sensor (°C) | 38.270 | 38.988 | 37.811 | 44.537 |
+| Maximum CPU sensor (°C) | 46.356 | 49.796 | 47.320 | 49.139 |
+
+Rolling versus banded: 6.61% lower workload median PSS and 17.36% lower baseline-adjusted workload median. Maximum sampled PSS 1.91% lower, while final PSS was higher. No leak conclusion.
+
+![Export PSS time series](assets/2026-12-07-rolling/android-export-pss.svg)
+
+Streaming versus canvas: 35.96% lower maximum sampled PSS (248.70 MiB difference), 9.45% lower workload median PSS, 39.24% lower baseline-adjusted workload median and 35.48% lower maximum sampled summed RSS. These are observed session differences, not isolated per-export allocation measurements or guaranteed instantaneous peaks. Native/browser memory and GC behavior, other browser activity, workload timing and device conditions can affect results. RSS double-counts shared pages; PSS is preferred. A short session cannot establish leak freedom or performance on 2 GB hardware. No production Toolbox baseline is measured.
+
+Manual PNG cancellation and recovery have been reported successful. Final offline validation on a secure deployed origin remains required before release.
