@@ -151,8 +151,31 @@ export async function sauvolaRollingLegacy(input,w,h,ctx,options={}){
 }
 
 // Build 5: synchronous row kernel, fused vertical updates, branch-free interior.
-// Build 2 candidate: squared threshold, gated on exact alpha.3 reference parity.
-function rollingRow(input,out,cols,squares,w,h,y,r,omk,c){
+// Build 2.1: conservative squared-threshold fast path; original arithmetic at ambiguity.
+// For 64 <= R <= 256, mean <= 255 and computed variance <= 65025:
+// exact A is in [-255,255], B=k*mean*sqrt(variance)/R <= 1016.02.
+// With binary64 round-to-nearest (u=2^-53), propagation through the
+// bounded products/divisions gives |Ahat-A| < 1e-12, |Dhat-(A^2-B^2)|
+// < 1e-8, and original threshold error < 1e-11 (relative to
+// mean*(1-k)+B, using the SAME computed mean and variance).
+// Tiny/subnormal k contributes negligible absolute error.
+// A signed D margin of 1e-6 gives a gap > (1e-6-1e-8)/1272
+// > 7e-10, much larger than original threshold roundoff.
+// Near either boundary, execute exactly the reference expression.
+// This is a dispatch guard, NOT an output comparison tolerance.
+export function guardedSquaredPixel(p,mean,variance,k,R,omk,c,fast){
+ if(fast){
+  const A=p-mean*omk;
+  if(A < -1e-9)return 0;
+  if(A > 1e-9){
+   const D=A*A-c*mean*mean*variance;
+   if(D>1e-6)return 255;
+   if(D< -1e-6)return 0;
+  }
+ }
+ return p>mean*(1+k*(Math.sqrt(variance)/R-1))?255:0;
+}
+function rollingRow(input,out,cols,squares,w,h,y,r,k,R,omk,c,fast){
  const leaving=y-r-1,entering=y+r;
  if(y>0){
   if(leaving>=0&&entering<h){
@@ -177,8 +200,7 @@ function rollingRow(input,out,cols,squares,w,h,y,r,omk,c){
   if(x>0&&x+r<w){sum+=cols[x+r];square+=squares[x+r];}
   const n=rows*Math.min(w,x+r+1);
   const mean=sum/n,second=square/n,variance=Math.max(0,second-mean*mean);
-  const A=input[offset+x]-mean*omk;
-  out[offset+x]=(A>0&&A*A>c*mean*mean*variance)?255:0;
+  out[offset+x]=guardedSquaredPixel(input[offset+x],mean,variance,k,R,omk,c,fast);
  }
  // Interior: constant window population, both entering and leaving in range.
  // x=r is special: the left edge has not yet started leaving.
@@ -187,14 +209,12 @@ function rollingRow(input,out,cols,squares,w,h,y,r,omk,c){
   if(x>0){sum+=cols[x+r];square+=squares[x+r];}
   const n=rows*(2*r+1);
   let mean=sum/n,second=square/n,variance=Math.max(0,second-mean*mean);
-  let A=input[offset+x]-mean*omk;
-  out[offset+x]=(A>0&&A*A>c*mean*mean*variance)?255:0;
+  out[offset+x]=guardedSquaredPixel(input[offset+x],mean,variance,k,R,omk,c,fast);
   for(x++;x<interiorEnd;x++){
    const a=x-r-1,b=x+r;
    sum+=cols[b]-cols[a];square+=squares[b]-squares[a];
    mean=sum/n;second=square/n;variance=Math.max(0,second-mean*mean);
-   A=input[offset+x]-mean*omk;
-   out[offset+x]=(A>0&&A*A>c*mean*mean*variance)?255:0;
+   out[offset+x]=guardedSquaredPixel(input[offset+x],mean,variance,k,R,omk,c,fast);
   }
  }
  // Right edge, including narrow images with overlapping edge regions.
@@ -202,13 +222,12 @@ function rollingRow(input,out,cols,squares,w,h,y,r,omk,c){
   if(x>0){const a=x-r-1,b=x+r;if(a>=0){sum-=cols[a];square-=squares[a];}if(b<w){sum+=cols[b];square+=squares[b];}}
   const n=rows*(Math.min(w,x+r+1)-Math.max(0,x-r));
   const mean=sum/n,second=square/n,variance=Math.max(0,second-mean*mean);
-  const A=input[offset+x]-mean*omk;
-  out[offset+x]=(A>0&&A*A>c*mean*mean*variance)?255:0;
+  out[offset+x]=guardedSquaredPixel(input[offset+x],mean,variance,k,R,omk,c,fast);
  }
 }
 export async function sauvolaRolling(input,w,h,ctx,options={}){
  const {radius:r,k,R}=validate(input,w,h,options),{signal,reserve,reportProgress}=ctx;
- const omk=1-k,c=(k*k)/(R*R);
+ const fast=R>=64&&R<=256,omk=1-k,c=fast?(k*k)/(R*R):0;
  const plan=planRollingSauvola(w,h,options.budgetBytes??64*MIB);
  const fixed=options.yieldRows;
  const sliceMs=options.sliceMs??32;
@@ -228,7 +247,7 @@ export async function sauvolaRolling(input,w,h,ctx,options={}){
   }
   for(let y=0;y<h;y++){
    signal.throwIfAborted();
-   rollingRow(input,out,cols,squares,w,h,y,r,omk,c);
+   rollingRow(input,out,cols,squares,w,h,y,r,k,R,omk,c,fast);
    if(y+1===h||(fixed!==undefined?(y+1)%fixed===0:((y+1)%16===0&&performance.now()-last>=sliceMs))){
     reportProgress((y+1)/h);
     if(y+1<h){await new Promise(resolve=>setTimeout(resolve,0));last=performance.now();}
