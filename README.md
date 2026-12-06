@@ -6,6 +6,12 @@ Lightweight, offline-first unified document and image processing engine optimize
 
 Target: Android devices with 2–4 GB RAM. Parent: [Chirag's Toolbox](https://github.com/BABACHURAN/chirags-toolbox).
 
+## Architecture & workflow
+
+![CUPE unified processing workflow](docs/assets/workflow.svg)
+
+[Architecture specification](docs/architecture.md) · [Benchmark protocol](docs/benchmark-protocol.md) · [Development roadmap](docs/roadmap.md)
+
 ## Principles
 - Minimal dependencies, lazy modules, memory-bounded processing.
 - Explicit quality settings, cancellation and cleanup.
