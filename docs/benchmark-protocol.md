@@ -1,0 +1,3 @@
+# Benchmark protocol
+
+Pin Toolbox baseline commit and dependency versions. Use identical inputs, settings and device/browser conditions. Record cold and warm runs separately; alternate baseline and experimental order. Start with five measured runs after warmup; increase repetitions before interpreting p95. Report median, raw timings, output size, quality checks, failures, cancellation and responsiveness. Separate tracked allocations from browser memory measurements and mark unavailable metrics. Test on real 2–4 GB Android hardware and in airplane mode. Use synthetic or licensed fixtures, no private documents. Record device, browser, version and fixture hashes. Reject regressions in correctness or undisclosed quality loss. No production integration without approval.
