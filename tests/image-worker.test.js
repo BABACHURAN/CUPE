@@ -15,7 +15,7 @@ test("three-engine worker yields exact pairwise parity and allocation reports",a
  const result=await run();
  assert.equal(result.type,"done",result.message);
  const r=result.report;
- assert.equal(r.build,4);assert.equal(r.primary,"rolling");
+ assert.equal(r.build,5);assert.equal(r.primary,"rolling");
  assert.equal(r.referenceStatus,"compared");
  assert.deepEqual(r.mismatchesByPair,{rollingVsBanded:0,rollingVsReference:0});
  assert.equal(r.mismatchedPixelsAcrossRuns,0);
@@ -35,4 +35,13 @@ test("explicit full-frame budget skip",async()=>{
  assert.equal(result.type,"done",result.message);
  assert.match(result.report.referenceStatus,/skipped/);
  assert.deepEqual(result.report.mismatchesByPair,{rollingVsBanded:0});
+});
+
+test("controlled optimized vs legacy rolling comparison",async()=>{
+ const result=await run({engine:"compareRolling",reference:0,runs:3});
+ assert.equal(result.type,"done",result.message);
+ assert.deepEqual(result.report.mismatchesByPair,{rollingVsLegacy:0});
+ assert.equal(result.report.samples.legacy.length,3);
+ assert.equal(result.report.samples.rolling.length,3);
+ assert.equal(result.report.samples.legacy[0].trackedBytes,result.report.samples.rolling[0].trackedBytes);
 });
