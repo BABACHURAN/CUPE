@@ -30,7 +30,7 @@ jobs:
       - name: Package standalone browser lab
         run: |
           mkdir -p cbs-package/benchmarks/competitive/browser/vendor cbs-package/src/core cbs-package/src/image
-          cp benchmarks/competitive/browser/{index.html,lab.js,worker.js} cbs-package/benchmarks/competitive/browser/
+          cp benchmarks/competitive/browser/{index.html,lab.js,worker.js,memory.html,memory-worker.js} cbs-package/benchmarks/competitive/browser/
           cp benchmarks/competitive/{fixtures.js,runner.js,external-pair.js,doxa-adapter.js} cbs-package/benchmarks/competitive/
           cp src/core/runtime.js cbs-package/src/core/
           cp src/image/sauvola.js cbs-package/src/image/
