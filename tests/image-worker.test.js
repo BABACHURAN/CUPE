@@ -15,7 +15,7 @@ test("three-engine worker yields exact pairwise parity and allocation reports",a
  const result=await run();
  assert.equal(result.type,"done",result.message);
  const r=result.report;
- assert.equal(r.build,5);assert.equal(r.primary,"rolling");
+ assert.equal(r.build,6);assert.equal(r.primary,"rolling");
  assert.equal(r.referenceStatus,"compared");
  assert.deepEqual(r.mismatchesByPair,{rollingVsBanded:0,rollingVsReference:0});
  assert.equal(r.mismatchedPixelsAcrossRuns,0);
