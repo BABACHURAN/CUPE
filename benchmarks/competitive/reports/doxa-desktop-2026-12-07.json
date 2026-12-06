@@ -1,0 +1,1080 @@
+{
+  "environment": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "arch": "x64",
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "logicalCores": 4,
+    "totalRamBytes": 16759431168,
+    "runner": "github-hosted"
+  },
+  "wasmSha256": "806b9e281ebdb25d6f9d3eff016ba06fe8c0dad150b70076e895a947fcadb2ba",
+  "glueSha256": "6a3a86bb50a9280f6fd437629a7b9aaff6c6409e7be61746ef11df52fe522d85",
+  "revision": "e6521f5bd63aac94c32d7393cc9e31f30c90fc30",
+  "reports": [
+    {
+      "fixture": {
+        "version": 1,
+        "kind": "shadowed",
+        "width": 1000,
+        "height": 1000,
+        "seed": 42,
+        "inputSha256": "2dd9695d1e71d26f29e00d213384e7ccadbdb7ee83465933724efc37e4ec5e05",
+        "maskSha256": "113c293fd59a5ed034c20fc6f5a92d06dae428907dd4e80b9b5549c0e0fac6a2"
+      },
+      "cooperative": true,
+      "summary": {
+        "engines": {
+          "cupe": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 6.221344000000002,
+            "iqrMs": 0.054113500000013914
+          },
+          "doxa": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 4.057466999999988,
+            "iqrMs": 0.09540725000000094
+          }
+        },
+        "comparedRounds": 10,
+        "comparedPixels": 10000000,
+        "mismatchedPixels": 0,
+        "borderMismatches": 0,
+        "interiorMismatches": 0
+      },
+      "complete": true,
+      "moduleInitMs": 10.410146999999998,
+      "measured": [
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 6.080724000000004,
+          "doxa": 3.98245,
+          "parity": {
+            "comparedPixels": 1000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 6.231549000000001,
+          "doxa": 4.040206000000012,
+          "parity": {
+            "comparedPixels": 1000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 6.275435000000016,
+          "doxa": 4.095739000000009,
+          "parity": {
+            "comparedPixels": 1000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 6.284608999999989,
+          "doxa": 3.968428999999986,
+          "parity": {
+            "comparedPixels": 1000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 6.177317999999985,
+          "doxa": 4.081967999999989,
+          "parity": {
+            "comparedPixels": 1000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 6.220652999999999,
+          "doxa": 4.059624999999983,
+          "parity": {
+            "comparedPixels": 1000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 6.207452999999987,
+          "doxa": 4.055308999999994,
+          "parity": {
+            "comparedPixels": 1000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 6.222035000000005,
+          "doxa": 4.46332799999999,
+          "parity": {
+            "comparedPixels": 1000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 6.219041000000033,
+          "doxa": 3.978964000000019,
+          "parity": {
+            "comparedPixels": 1000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 7.368358000000001,
+          "doxa": 6.637176000000011,
+          "parity": {
+            "comparedPixels": 1000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        }
+      ]
+    },
+    {
+      "fixture": {
+        "version": 1,
+        "kind": "shadowed",
+        "width": 1000,
+        "height": 1000,
+        "seed": 42,
+        "inputSha256": "2dd9695d1e71d26f29e00d213384e7ccadbdb7ee83465933724efc37e4ec5e05",
+        "maskSha256": "113c293fd59a5ed034c20fc6f5a92d06dae428907dd4e80b9b5549c0e0fac6a2"
+      },
+      "cooperative": false,
+      "summary": {
+        "engines": {
+          "cupe": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 5.99794049999997,
+            "iqrMs": 0.3411877500000031
+          },
+          "doxa": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 3.864398499999993,
+            "iqrMs": 0.3090620000000115
+          }
+        },
+        "comparedRounds": 10,
+        "comparedPixels": 10000000,
+        "mismatchedPixels": 0,
+        "borderMismatches": 0,
+        "interiorMismatches": 0
+      },
+      "complete": true,
+      "moduleInitMs": 1.7329290000000128,
+      "measured": [
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 5.968225999999959,
+          "doxa": 3.844604000000004,
+          "parity": {
+            "comparedPixels": 1000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 5.939584000000025,
+          "doxa": 3.829451000000006,
+          "parity": {
+            "comparedPixels": 1000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 5.9374500000000126,
+          "doxa": 3.8174530000000004,
+          "parity": {
+            "comparedPixels": 1000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 5.951209999999946,
+          "doxa": 3.8351490000000013,
+          "parity": {
+            "comparedPixels": 1000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 5.940554999999961,
+          "doxa": 3.8402269999999703,
+          "parity": {
+            "comparedPixels": 1000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 6.272620999999958,
+          "doxa": 3.884192999999982,
+          "parity": {
+            "comparedPixels": 1000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 6.0276549999999816,
+          "doxa": 4.135347999999965,
+          "parity": {
+            "comparedPixels": 1000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 6.337909000000025,
+          "doxa": 4.152112999999986,
+          "parity": {
+            "comparedPixels": 1000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 6.3039870000000064,
+          "doxa": 4.148858000000018,
+          "parity": {
+            "comparedPixels": 1000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 6.288334999999961,
+          "doxa": 4.163399999999967,
+          "parity": {
+            "comparedPixels": 1000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        }
+      ]
+    },
+    {
+      "fixture": {
+        "version": 1,
+        "kind": "shadowed",
+        "width": 1500,
+        "height": 2000,
+        "seed": 42,
+        "inputSha256": "af62b9bdec8d547e389800e498c25443a7ec5821cdfb8beac73383b17e9db348",
+        "maskSha256": "d812497563625fb6d6cd2afa60b3aea1927181342f9d63fea778b154313c6376"
+      },
+      "cooperative": true,
+      "summary": {
+        "engines": {
+          "cupe": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 18.535280500000056,
+            "iqrMs": 0.2565332499999329
+          },
+          "doxa": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 11.810028500000044,
+            "iqrMs": 0.19672650000003955
+          }
+        },
+        "comparedRounds": 10,
+        "comparedPixels": 30000000,
+        "mismatchedPixels": 0,
+        "borderMismatches": 0,
+        "interiorMismatches": 0
+      },
+      "complete": true,
+      "moduleInitMs": 1.357467999999983,
+      "measured": [
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 17.70425799999998,
+          "doxa": 11.205840999999964,
+          "parity": {
+            "comparedPixels": 3000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 18.486968000000047,
+          "doxa": 11.902281000000016,
+          "parity": {
+            "comparedPixels": 3000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 18.45627300000001,
+          "doxa": 11.96073899999999,
+          "parity": {
+            "comparedPixels": 3000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 18.46589300000005,
+          "doxa": 11.742542999999955,
+          "parity": {
+            "comparedPixels": 3000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 18.619826999999987,
+          "doxa": 12.124191999999994,
+          "parity": {
+            "comparedPixels": 3000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 18.541690000000017,
+          "doxa": 11.806909000000019,
+          "parity": {
+            "comparedPixels": 3000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 18.941588000000024,
+          "doxa": 11.81314800000007,
+          "parity": {
+            "comparedPixels": 3000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 18.76365099999998,
+          "doxa": 11.697374999999965,
+          "parity": {
+            "comparedPixels": 3000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 18.528871000000095,
+          "doxa": 11.769962999999962,
+          "parity": {
+            "comparedPixels": 3000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 20.554427000000032,
+          "doxa": 12.21132300000022,
+          "parity": {
+            "comparedPixels": 3000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        }
+      ]
+    },
+    {
+      "fixture": {
+        "version": 1,
+        "kind": "shadowed",
+        "width": 1500,
+        "height": 2000,
+        "seed": 42,
+        "inputSha256": "af62b9bdec8d547e389800e498c25443a7ec5821cdfb8beac73383b17e9db348",
+        "maskSha256": "d812497563625fb6d6cd2afa60b3aea1927181342f9d63fea778b154313c6376"
+      },
+      "cooperative": false,
+      "summary": {
+        "engines": {
+          "cupe": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 18.477804500000047,
+            "iqrMs": 0.5850387500000807
+          },
+          "doxa": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 11.76087999999993,
+            "iqrMs": 0.4689425000000256
+          }
+        },
+        "comparedRounds": 10,
+        "comparedPixels": 30000000,
+        "mismatchedPixels": 0,
+        "borderMismatches": 0,
+        "interiorMismatches": 0
+      },
+      "complete": true,
+      "moduleInitMs": 1.1772690000000239,
+      "measured": [
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 18.429292999999916,
+          "doxa": 11.789071999999805,
+          "parity": {
+            "comparedPixels": 3000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 18.471365000000105,
+          "doxa": 11.70577800000001,
+          "parity": {
+            "comparedPixels": 3000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 18.501841000000013,
+          "doxa": 11.797334000000092,
+          "parity": {
+            "comparedPixels": 3000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 18.54579600000011,
+          "doxa": 11.732688000000053,
+          "parity": {
+            "comparedPixels": 3000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 18.630353000000014,
+          "doxa": 11.945045000000164,
+          "parity": {
+            "comparedPixels": 3000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 18.48424399999999,
+          "doxa": 12.325143000000025,
+          "parity": {
+            "comparedPixels": 3000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 18.60924100000011,
+          "doxa": 12.88459899999998,
+          "parity": {
+            "comparedPixels": 3000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 17.789927000000034,
+          "doxa": 11.350307000000157,
+          "parity": {
+            "comparedPixels": 3000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 17.630288000000064,
+          "doxa": 11.309406000000081,
+          "parity": {
+            "comparedPixels": 3000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 17.6322610000002,
+          "doxa": 11.23478399999999,
+          "parity": {
+            "comparedPixels": 3000000,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        }
+      ]
+    },
+    {
+      "fixture": {
+        "version": 1,
+        "kind": "shadowed",
+        "width": 3072,
+        "height": 4080,
+        "seed": 42,
+        "inputSha256": "911b1e9d67a0541ea87eac499eda5c81c715484c6edaf608ccb212eb66556b77",
+        "maskSha256": "fef2bdae80c487b9d96a3028952efad50d9a2cdeb52f6249fd96053273e84a50"
+      },
+      "cooperative": true,
+      "summary": {
+        "engines": {
+          "cupe": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 77.67134299999998,
+            "iqrMs": 2.972338000000036
+          },
+          "doxa": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 47.65114750000021,
+            "iqrMs": 2.0256979999999203
+          }
+        },
+        "comparedRounds": 10,
+        "comparedPixels": 125337600,
+        "mismatchedPixels": 0,
+        "borderMismatches": 0,
+        "interiorMismatches": 0
+      },
+      "complete": true,
+      "moduleInitMs": 1.2885859999998956,
+      "measured": [
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 80.71599400000014,
+          "doxa": 50.71690699999999,
+          "parity": {
+            "comparedPixels": 12533760,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 82.50463600000012,
+          "doxa": 49.691565999999966,
+          "parity": {
+            "comparedPixels": 12533760,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 76.87028899999996,
+          "doxa": 47.761883000000125,
+          "parity": {
+            "comparedPixels": 12533760,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 77.59727500000008,
+          "doxa": 47.27942200000007,
+          "parity": {
+            "comparedPixels": 12533760,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 78.90623000000005,
+          "doxa": 47.373723000000155,
+          "parity": {
+            "comparedPixels": 12533760,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 81.66647300000022,
+          "doxa": 46.81372599999986,
+          "parity": {
+            "comparedPixels": 12533760,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 77.19892900000013,
+          "doxa": 47.228066000000126,
+          "parity": {
+            "comparedPixels": 12533760,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 76.91695900000013,
+          "doxa": 47.54041200000029,
+          "parity": {
+            "comparedPixels": 12533760,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 77.56807299999991,
+          "doxa": 48.24008300000014,
+          "parity": {
+            "comparedPixels": 12533760,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 77.74541099999988,
+          "doxa": 51.14179899999999,
+          "parity": {
+            "comparedPixels": 12533760,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        }
+      ]
+    },
+    {
+      "fixture": {
+        "version": 1,
+        "kind": "shadowed",
+        "width": 3072,
+        "height": 4080,
+        "seed": 42,
+        "inputSha256": "911b1e9d67a0541ea87eac499eda5c81c715484c6edaf608ccb212eb66556b77",
+        "maskSha256": "fef2bdae80c487b9d96a3028952efad50d9a2cdeb52f6249fd96053273e84a50"
+      },
+      "cooperative": false,
+      "summary": {
+        "engines": {
+          "cupe": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 76.85787049999954,
+            "iqrMs": 3.3568562499999643
+          },
+          "doxa": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 48.335455499999625,
+            "iqrMs": 2.8272622499996487
+          }
+        },
+        "comparedRounds": 10,
+        "comparedPixels": 125337600,
+        "mismatchedPixels": 0,
+        "borderMismatches": 0,
+        "interiorMismatches": 0
+      },
+      "complete": true,
+      "moduleInitMs": 1.3130419999997684,
+      "measured": [
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 79.07879299999968,
+          "doxa": 47.59157400000004,
+          "parity": {
+            "comparedPixels": 12533760,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 78.16084199999932,
+          "doxa": 50.2162559999997,
+          "parity": {
+            "comparedPixels": 12533760,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 78.762291,
+          "doxa": 51.120215999999346,
+          "parity": {
+            "comparedPixels": 12533760,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 79.04013599999962,
+          "doxa": 50.69619299999977,
+          "parity": {
+            "comparedPixels": 12533760,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 75.25447900000017,
+          "doxa": 46.92394599999989,
+          "parity": {
+            "comparedPixels": 12533760,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 75.55489899999975,
+          "doxa": 47.60963999999967,
+          "parity": {
+            "comparedPixels": 12533760,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 74.62814400000025,
+          "doxa": 48.064790999999786,
+          "parity": {
+            "comparedPixels": 12533760,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 75.32212999999956,
+          "doxa": 48.606119999999464,
+          "parity": {
+            "comparedPixels": 12533760,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "cupe",
+            "doxa"
+          ],
+          "cupe": 74.7335009999997,
+          "doxa": 47.54746799999975,
+          "parity": {
+            "comparedPixels": 12533760,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        },
+        {
+          "order": [
+            "doxa",
+            "cupe"
+          ],
+          "cupe": 78.22611899999993,
+          "doxa": 50.49238499999956,
+          "parity": {
+            "comparedPixels": 12533760,
+            "mismatchedPixels": 0,
+            "border": 0,
+            "interior": 0
+          }
+        }
+      ]
+    }
+  ],
+  "note": "One hosted CI session, synthetic shadowed fixture per resolution. Not Android/browser, no physical RAM conclusions.",
+  "workflowRun": "https://github.com/BABACHURAN/CUPE/actions/runs/47708658311"
+}
