@@ -4,6 +4,7 @@ import {sha256} from "../runner.js";
 import {doxaSauvola} from "../doxa-adapter.js";
 import {createRuntime} from "../../../src/core/runtime.js";
 import {sauvolaRolling} from "../../../src/image/sauvola.js";
+import {sauvolaRolling as alpha3} from "../alpha3-frozen-sauvola.js";
 const hashes={wasm:"806b9e281ebdb25d6f9d3eff016ba06fe8c0dad150b70076e895a947fcadb2ba",glue:"6a3a86bb50a9280f6fd437629a7b9aaff6c6409e7be61746ef11df52fe522d85"};
 const sleep=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
 const stamp=()=>new Date().toISOString();
@@ -15,9 +16,9 @@ async function load(name,hash){
   return data;
 }
 self.onmessage=async({data:{engine,smoke=false}})=>{
-  const report={schemaVersion:1,revision:"CBS-memory-1",engine,startedUtc:stamp(),phases:{},samples:[],warmups:[],complete:false};
+  const report={schemaVersion:1,revision:"CBS-build21-memory-1",engine,startedUtc:stamp(),phases:{},samples:[],warmups:[],complete:false};
   try{
-    if(!["cupe","doxa"].includes(engine)||typeof smoke!=="boolean")throw Error("Invalid engine");
+    if(!["alpha3","cupe","doxa"].includes(engine)||typeof smoke!=="boolean")throw Error("Invalid engine");
     const count=smoke?2:30,period=smoke?100:2000,idle=smoke?100:15000;
     const width=smoke?1000:3072,height=smoke?1000:4080;
     report.settings={width,height,count,periodMs:period,idleMs:idle,smoke,seed:42,radius:15,k:.2,R:128};
@@ -34,10 +35,10 @@ self.onmessage=async({data:{engine,smoke=false}})=>{
       const factory=(await import("./vendor/doxa.mjs")).default;
       module=await factory({wasmBinary:wasm});report.hashes=hashes;
     }
-    const runtime=engine==="cupe"?createRuntime():null;
+    const runtime=engine!=="doxa"?createRuntime():null;
     async function run(){
       const start=performance.now(),startedUtc=stamp();
-      const result=engine==="cupe"?await runtime.run(ctx=>sauvolaRolling(pixels,width,height,ctx)):doxaSauvola(module,pixels,width,height);
+      const result=engine!=="doxa"?await runtime.run(ctx=>(engine==="alpha3"?alpha3:sauvolaRolling)(pixels,width,height,ctx)):doxaSauvola(module,pixels,width,height);
       const ms=performance.now()-start;
       if(result.output.length!==pixels.length)throw Error("Unexpected output length");
       return {startedUtc,finishedUtc:stamp(),ms,trackedBytes:result.peakTrackedBytes??null,wasmHeapBytes:result.wasmHeapBytes??null};
