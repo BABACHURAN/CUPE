@@ -1,0 +1,116 @@
+{
+  "doxaRevision": "f95c0c04a49287d17f53c7582162ef6278309b6f",
+  "wasmSha256": "806b9e281ebdb25d6f9d3eff016ba06fe8c0dad150b70076e895a947fcadb2ba",
+  "glueSha256": "6a3a86bb50a9280f6fd437629a7b9aaff6c6409e7be61746ef11df52fe522d85",
+  "wasmBytes": 158625,
+  "glueBytes": 53137,
+  "node": "v24.22.3",
+  "rows": [
+    {
+      "kind": "uniform",
+      "width": 47,
+      "height": 39,
+      "inputSha256": "1a9ebd0c3ef42c0a1c70deb1a42749a1d65d4ca3f0d81dde550c985bf811973b",
+      "cupeVsOracle": {
+        "comparedPixels": 1833,
+        "mismatchedPixels": 0
+      },
+      "doxaVsOracle": {
+        "comparedPixels": 1833,
+        "mismatchedPixels": 0
+      },
+      "borderMismatches": 0,
+      "interiorMismatches": 0,
+      "wasmHeapBytes": 16908288
+    },
+    {
+      "kind": "gradient",
+      "width": 47,
+      "height": 39,
+      "inputSha256": "a76639fe8b5920bc2a40790afd96d473e09e6ff04df4853eab7adc1cfb6ee94b",
+      "cupeVsOracle": {
+        "comparedPixels": 1833,
+        "mismatchedPixels": 0
+      },
+      "doxaVsOracle": {
+        "comparedPixels": 1833,
+        "mismatchedPixels": 0
+      },
+      "borderMismatches": 0,
+      "interiorMismatches": 0,
+      "wasmHeapBytes": 16908288
+    },
+    {
+      "kind": "edge",
+      "width": 47,
+      "height": 39,
+      "inputSha256": "e23158e5f275caea046361311935ded2a6a4a0700418dcf510b29d38a3b92b11",
+      "cupeVsOracle": {
+        "comparedPixels": 1833,
+        "mismatchedPixels": 0
+      },
+      "doxaVsOracle": {
+        "comparedPixels": 1833,
+        "mismatchedPixels": 0
+      },
+      "borderMismatches": 0,
+      "interiorMismatches": 0,
+      "wasmHeapBytes": 16908288
+    },
+    {
+      "kind": "noise",
+      "width": 47,
+      "height": 39,
+      "inputSha256": "6894bc4998671ca9f29d8fe434c1aa31d2513da8ad32a8605c0dfa849b25633e",
+      "cupeVsOracle": {
+        "comparedPixels": 1833,
+        "mismatchedPixels": 0
+      },
+      "doxaVsOracle": {
+        "comparedPixels": 1833,
+        "mismatchedPixels": 0
+      },
+      "borderMismatches": 0,
+      "interiorMismatches": 0,
+      "wasmHeapBytes": 16908288
+    },
+    {
+      "kind": "document",
+      "width": 47,
+      "height": 39,
+      "inputSha256": "63bc94f4eab46efa63976cc14c1ab1163215de3146594f045172a92dbde5daea",
+      "cupeVsOracle": {
+        "comparedPixels": 1833,
+        "mismatchedPixels": 0
+      },
+      "doxaVsOracle": {
+        "comparedPixels": 1833,
+        "mismatchedPixels": 0
+      },
+      "borderMismatches": 0,
+      "interiorMismatches": 0,
+      "wasmHeapBytes": 16908288
+    },
+    {
+      "kind": "shadowed",
+      "width": 47,
+      "height": 39,
+      "inputSha256": "6ffc6a1d8a92287aea0489ca9f2bb2f2d0ed66012b940b3d54f053bdb98808b4",
+      "cupeVsOracle": {
+        "comparedPixels": 1833,
+        "mismatchedPixels": 0
+      },
+      "doxaVsOracle": {
+        "comparedPixels": 1833,
+        "mismatchedPixels": 0
+      },
+      "borderMismatches": 0,
+      "interiorMismatches": 0,
+      "wasmHeapBytes": 16908288
+    }
+  ],
+  "exactOnFixtures": true,
+  "note": "Small-fixture compatibility only; not a speed or physical RAM benchmark. WASM heap capacity is not PSS.",
+  "workflowRun": "https://github.com/BABACHURAN/CUPE/actions/runs/47708234980",
+  "artifactId": 16011604891
+}
