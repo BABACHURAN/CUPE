@@ -79,3 +79,23 @@ Independent verification: original streaming PNG recovered from a user-uploaded 
 `013d48192a697578e41733f37b68558d75dec3ac5ac5c824d175d0c324cf7935`
 
 File size reduction 72.12%; export time reduction 53.79% (2.16× speed ratio), observed on this one export pair. Original notebook photos and PNGs are not published. Export cancellation on the actual phone, repeated export timings, other-device and offline validation, and measured browser memory remain pending.
+
+
+## Build 6: second Android device and cancellation
+
+User supplied a Build 6 JSON screenshot (started UTC 2026-12-06T20:50:35.729Z) following the 6 GB Tecno test instructions. Device attribution follows the test sequence; the report's browser memory field is null and hardware identity is not independently verified. JPEG 3072 × 4080, encoded 2,650,836 bytes; radius 15, k=0.2, R=128; rolling-only, 64 MiB algorithm budget, 128 MiB estimated decode budget, one repetition, reference disabled. The algorithm budget differs from the earlier 4 GB session.
+
+![PNG export across two Android devices](assets/2026-12-07-rolling/png-export-devices.svg)
+
+| Metric | Reported 4 GB Android | Reported 6 GB Tecno |
+|---|---:|---:|
+| Rolling algorithm time (ms) | 476.0 | 970.1 |
+| Streaming export (ms) | 268.8 | 429.8 |
+| Canvas export (ms) | 581.7 | 631.6 |
+| Streaming output bytes | 283,460 | 283,460 |
+| Canvas output bytes | 1,016,539 | 1,016,539 |
+| Tracked algorithm bytes | 12,582,912 | 12,582,912 |
+
+Second device: decode and grayscale 491.9 ms, decode-only 169.8 ms, estimated decode working set 121,737,940 bytes, 64,533-byte maximum raw encoding block, 16,384-byte maximum observed compressor chunk and IDAT payload, 21 IDAT chunks, nominal RGBA canvas avoided 50,135,040 bytes. Streaming was 31.95% lower in export time (1.47× speed ratio) and 72.12% smaller in file size. Identical reported sizes are not independent pixel verification on the second device. One export per method per device; no whole-browser peak RAM or controlled cross-device speed claim.
+
+User explicitly reported that cancellation works after the requested streaming export cancellation test. Successful subsequent re-export without rerunning Sauvola was not separately confirmed. Actual peak RAM profiling and deployed offline Build 6 validation remain pending. No personal image published.
