@@ -1,35 +1,49 @@
 import {createRuntime} from "../src/core/runtime.js";
-import {sauvolaBanded,sauvolaReference,planSauvola} from "../src/image/sauvola.js";
+import {sauvolaBanded,sauvolaReference,sauvolaRolling,planSauvola,planRollingSauvola} from "../src/image/sauvola.js";
 const median=a=>{const s=[...a].sort((x,y)=>x-y);return s.length%2?s[s.length>>1]:(s[s.length/2-1]+s[s.length/2])/2;};
+const engines={banded:sauvolaBanded,rolling:sauvolaRolling,reference:sauvolaReference};
 self.onmessage=async({data:d})=>{
  try{
- const {input,w,h,budget,reference,radius,k,runs}=d;
+ const {input,w,h,budget,reference,radius,k,runs,engine}=d;
+ if(!["rolling","banded","both"].includes(engine)||![1,3,5].includes(runs))throw Error("Invalid benchmark configuration");
  const gray=new Uint8Array(input),opts={radius,k,R:128};
- const plan=planSauvola(w,h,radius,budget);
- const fullBytes=w*h+16*(w+1)*(h+1);
- const compare=reference>=fullBytes;
- const samples={banded:[],reference:[]};let output=null,mismatches=0,completed=0;
- const total=runs*(compare?2:1);
- const report={build:3,startedUtc:new Date().toISOString(),width:w,height:h,parameters:opts,budgetBytes:budget,referenceBudgetBytes:reference,bandRows:plan.bandRows,fullFrameEstimatedBytes:fullBytes,inputBytes:gray.byteLength,runs,referenceStatus:compare?"compared":reference?"skipped: exceeds selected budget":"disabled",samples};
+ const modes=engine==="both"?["rolling","banded"]:[engine];
+ const bandPlan=modes.includes("banded")?planSauvola(w,h,radius,budget):null;
+ const rollingPlan=modes.includes("rolling")?planRollingSauvola(w,h,budget):null;
+ const fullBytes=w*h+16*(w+1)*(h+1),compare=reference>=fullBytes;
+ if(compare)modes.push("reference");
+ const primary=engine==="both"?"rolling":engine;
+ const samples=Object.fromEntries(modes.map(m=>[m,[]]));
+ const pairs=modes.filter(m=>m!==primary);
+ const mismatchesByPair=Object.fromEntries(pairs.map(m=>[primary+"Vs"+m[0].toUpperCase()+m.slice(1),0]));
+ let output=null,completed=0;
+ const total=runs*modes.length;
+ const report={build:4,startedUtc:new Date().toISOString(),width:w,height:h,parameters:opts,engine,primary,budgetBytes:budget,referenceBudgetBytes:reference,bandRows:bandPlan?.bandRows??null,rollingScratchBytes:rollingPlan?.scratchBytes??null,fullFrameEstimatedBytes:fullBytes,inputBytes:gray.byteLength,runs,referenceStatus:compare?"compared":reference?"skipped: exceeds selected budget":"disabled",samples};
  for(let i=0;i<runs;i++){
- let a=null,b=null;output=null;
- const order=compare?(i%2?["reference","banded"]:["banded","reference"]):["banded"];
+ output=null;
+ const outputs={};
+ // Rotate order to distribute first-run and allocation effects.
+ const offset=i%modes.length,order=[...modes.slice(offset),...modes.slice(0,offset)];
  for(const mode of order){
  const cap=mode==="reference"?reference:budget;
  const runtime=createRuntime({budgetBytes:cap});
  const t=performance.now();
- const result=await runtime.run(ctx=>(mode==="reference"?sauvolaReference:sauvolaBanded)(gray,w,h,ctx,{...opts,budgetBytes:cap}),{onProgress:p=>self.postMessage({type:"progress",value:(completed+p)/total,stage:mode+" "+(i+1)+"/"+runs})});
+ const result=await runtime.run(ctx=>engines[mode](gray,w,h,ctx,{...opts,budgetBytes:cap}),{onProgress:p=>self.postMessage({type:"progress",value:(completed+p)/total,stage:mode+" "+(i+1)+"/"+runs})});
  samples[mode].push({ms:performance.now()-t,trackedBytes:result.peakTrackedBytes});
- if(mode==="reference")b=result.output;else a=result.output;
+ outputs[mode]=result.output;
  completed++;
  }
- if(compare)for(let j=0;j<a.length;j++)if(a[j]!==b[j])mismatches++;
- output=a;
+ for(const mode of pairs){
+ const key=primary+"Vs"+mode[0].toUpperCase()+mode.slice(1),a=outputs[primary],b=outputs[mode];
+ for(let j=0;j<a.length;j++)if(a[j]!==b[j])mismatchesByPair[key]++;
  }
- report.medianMs={banded:median(samples.banded.map(s=>s.ms)),reference:compare?median(samples.reference.map(s=>s.ms)):null};
- report.mismatchedPixelsAcrossRuns=compare?mismatches:null;
+ output=outputs[primary];
+ }
+ report.medianMs=Object.fromEntries(modes.map(m=>[m,median(samples[m].map(s=>s.ms))]));
+ report.mismatchesByPair=mismatchesByPair;
+ report.mismatchedPixelsAcrossRuns=pairs.length?Object.values(mismatchesByPair).reduce((a,b)=>a+b,0):null;
  report.finishedUtc=new Date().toISOString();
- report.note="Algorithm timing includes band yields; excludes decode, transfer, preview and comparison. Tracked allocation excludes input, retained comparison output, browser and GC overhead.";
+ report.note="Timing includes cooperative yields; excludes decode, transfer, preview and comparison. Allocations are per-engine tracked output and scratch only, excluding input, retained comparison outputs, browser and GC overhead. Aggregate mismatch count sums primary-vs-other pairs.";
  self.postMessage({type:"done",report,output:output.buffer},[output.buffer]);
  }catch(e){self.postMessage({type:"error",message:e.message||String(e)});}
 };
