@@ -54,12 +54,19 @@ try{
   }
   assert.equal(status,"Completed: exact parity");
   const report=JSON.parse(await evaluate('document.getElementById("raw").textContent'));
+  assert.equal(report.baseline,"alpha3");
   assert.equal(report.summary.comparedPixels,1000000);
   assert.equal(report.summary.mismatchedPixels,0);
   assert.equal(report.environment.secureContext,true);
   assert.equal(await evaluate('document.getElementById("save").disabled'),false);
   console.log("BROWSER_SMOKE "+JSON.stringify({summary:report.summary,environment:report.environment,wasmSha256:report.wasmSha256,glueSha256:report.glueSha256,cancelRetry:true}));
-  for(const engine of ["cupe","doxa"]){
+  await evaluate('document.getElementById("baseline").value="doxa";document.getElementById("run").click()');
+  for(let i=0;i<300;i++){if(await evaluate('!document.getElementById("run").disabled'))break;await delay(100);}
+  assert.equal(await evaluate('document.getElementById("status").textContent'),"Completed: exact parity");
+  const external=JSON.parse(await evaluate('document.getElementById("raw").textContent'));
+  assert.equal(external.baseline,"doxa");assert.equal(external.summary.mismatchedPixels,0);assert.equal(external.summary.comparedPixels,1000000);
+  console.log("DOXA_SMOKE "+JSON.stringify(external.summary));
+  for(const engine of ["alpha3","cupe","doxa"]){
     const result=await evaluate(`new Promise((resolve,reject)=>{const w=new Worker("./memory-worker.js",{type:"module"});w.onerror=e=>{w.terminate();reject(Error(e.message));};w.onmessage=({data:d})=>{if(d.type==="done"){w.terminate();resolve(d.report);}};w.postMessage({engine:${JSON.stringify(engine)},smoke:true});})`);
     assert.equal(result.complete,true,result.error);
     assert.equal(result.samples.length,2);
