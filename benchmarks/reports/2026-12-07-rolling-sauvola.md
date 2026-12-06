@@ -131,4 +131,25 @@ Rolling versus banded: 6.61% lower workload median PSS and 17.36% lower baseline
 
 Streaming versus canvas: 35.96% lower maximum sampled PSS (248.70 MiB difference), 9.45% lower workload median PSS, 39.24% lower baseline-adjusted workload median and 35.48% lower maximum sampled summed RSS. These are observed session differences, not isolated per-export allocation measurements or guaranteed instantaneous peaks. Native/browser memory and GC behavior, other browser activity, workload timing and device conditions can affect results. RSS double-counts shared pages; PSS is preferred. A short session cannot establish leak freedom or performance on 2 GB hardware. No production Toolbox baseline is measured.
 
-Manual PNG cancellation and recovery have been reported successful. Final offline validation on a secure deployed origin remains required before release.
+Manual PNG cancellation and recovery have been reported successful. Local secure-context offline validation is recorded below; public GitHub Pages HTTPS smoke test remains pending.
+
+
+## Build 6: offline Android smoke test (local secure context)
+
+On 2026-12-07 IST (report start 2026-12-06T21:49:58.057Z), the user tested Image Lab through USB ADB reverse forwarding to the laptop's local HTTP server. Following the loopback troubleshooting instructions, the user supplied a processed notebook PNG and Build 6 JSON report, then explicitly confirmed that the Python server was stopped, airplane mode was enabled and Image Lab had been refreshed before processing. This is a user-confirmed offline smoke test, not an independently instrumented network trace. The cache status itself was not captured in a final screenshot.
+
+| Metric | Result |
+|---|---:|
+| Input dimensions | 3072 × 4080 |
+| Engine | Rolling |
+| Algorithm time (one run) | 461.1 ms |
+| Decode and grayscale | 433.2 ms |
+| Decode only | 139.5 ms |
+| Tracked algorithm bytes | 12,582,912 |
+| Algorithm budget | 64 MiB |
+| Estimated decode budget | 128 MiB |
+| Reference | Disabled |
+
+Local image processing, PNG output and JSON export were demonstrated. The shared image is not the original full-resolution export and the JSON contains no encoder statistics; exact PNG export method, dimensions and pixel parity were therefore not independently established in this offline session. Prior independent full-resolution PNG parity remains separate evidence. No notebook image or raw personal report is published here.
+
+Release readiness: local offline smoke test accepted on user confirmation. Public GitHub Pages HTTPS cache installation, offline reload and streaming PNG export should be checked after deployment. PR #2 remains unmerged pending explicit release approval.
