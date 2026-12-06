@@ -18,7 +18,7 @@ self.onmessage=async({data:d})=>{
  const mismatchesByPair=Object.fromEntries(pairs.map(m=>[primary+"Vs"+m[0].toUpperCase()+m.slice(1),0]));
  let output=null,completed=0;
  const total=runs*modes.length;
- const report={build:5,rollingSchedule:{policy:"time-based",sliceMs:32,checkEveryRows:16},legacySchedule:{policy:"fixed-rows",yieldRows:128},startedUtc:new Date().toISOString(),width:w,height:h,parameters:opts,engine,primary,budgetBytes:budget,referenceBudgetBytes:reference,bandRows:bandPlan?.bandRows??null,rollingScratchBytes:rollingPlan?.scratchBytes??null,fullFrameEstimatedBytes:fullBytes,inputBytes:gray.byteLength,runs,referenceStatus:compare?"compared":reference?"skipped: exceeds selected budget":"disabled",samples};
+ const report={build:6,rollingSchedule:{policy:"time-based",sliceMs:32,checkEveryRows:16},legacySchedule:{policy:"fixed-rows",yieldRows:128},startedUtc:new Date().toISOString(),width:w,height:h,parameters:opts,engine,primary,budgetBytes:budget,referenceBudgetBytes:reference,bandRows:bandPlan?.bandRows??null,rollingScratchBytes:rollingPlan?.scratchBytes??null,fullFrameEstimatedBytes:fullBytes,inputBytes:gray.byteLength,runs,referenceStatus:compare?"compared":reference?"skipped: exceeds selected budget":"disabled",samples};
  for(let i=0;i<runs;i++){
  output=null;
  const outputs={};
