@@ -14,13 +14,13 @@ self.onmessage=async({data:options})=>{
   try{
     self.postMessage({type:"stage",text:"Verifying local Doxa assets"});
     const started=performance.now();
-    const wasm=await verified("doxa.wasm",expected.wasm);
-    await verified("doxa.mjs",expected.glue);
+    const wasm=options.baseline==="alpha3"?null:await verified("doxa.wasm",expected.wasm);
+    if(wasm)await verified("doxa.mjs",expected.glue);
     const verificationMs=performance.now()-started;
     // Local immutable package: import from its original URL for Emscripten URL resolution.
-    const factory=(await import("./vendor/doxa.mjs")).default;
+    const factory=wasm?(await import("./vendor/doxa.mjs")).default:null;
     const t=performance.now();
-    const module=await factory({wasmBinary:wasm});
+    const module=factory?await factory({wasmBinary:wasm}):null;
     const moduleInitMs=performance.now()-t;
     const report=await runExternalPair(module,{...options,onEvent:event=>self.postMessage({type:"progress",event})});
     self.postMessage({type:"done",report:{...report,environment:{
