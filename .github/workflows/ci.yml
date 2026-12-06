@@ -1,0 +1,23 @@
+name: CUPE regression tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+      - run: node --check playground/lab-v2.js
+      - run: node --check playground/smoke-worker.js
+      - run: node --check sw.js
+      - run: python3 -m py_compile benchmarks/android/monitor.py
