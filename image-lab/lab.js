@@ -1,19 +1,21 @@
-import {planSauvola} from "../src/image/sauvola.js";
+import {planSauvola,planRollingSauvola} from "../src/image/sauvola.js";
 import {snapshotImage,planDecode} from "../src/image/inspect.js";
+import {encodeGrayscalePng} from "../src/image/png.js";
 const $=id=>document.getElementById(id),MIB=1048576;
-let file=null,worker=null,output=null,report=null,busy=false,job=0,preparing=false,cancelRequested=false;
-const controls=["file","sample","budget","decodeBudget","radius","k","reference","runs"];
+let file=null,worker=null,output=null,report=null,busy=false,job=0,preparing=false,cancelRequested=false,exportAbort=null;
+const controls=["file","sample","engine","budget","decodeBudget","radius","k","reference","runs","pngMode"];
 const mib=n=>(n/MIB).toFixed(2)+" MiB";
-function lock(value){busy=value;for(const id of controls)$(id).disabled=value;$("run").disabled=value||!file;$("cancel").disabled=!value||(!worker&&!preparing)||cancelRequested;$("export").disabled=value||!report;$("save").disabled=value||!output;}
-function clear(){output=null;report=null;$("summary").textContent="";$("report").textContent="No results.";$("after").width=1;$("after").height=1;$("progress").value=0;}
-function settings(){return {decodeBudget:Number($("decodeBudget").value)*MIB,budget:Number($("budget").value)*MIB,reference:Number($("reference").value)*MIB,radius:Number($("radius").value),k:Number($("k").value),runs:Number($("runs").value)};}
+function lock(value){busy=value;for(const id of controls)$(id).disabled=value;$("run").disabled=value||!file;$("cancel").disabled=!value||(!worker&&!preparing&&!exportAbort)||cancelRequested||exportAbort?.signal.aborted;$("export").disabled=value||!report;$("save").disabled=value||!output;}
+function clear(){output=null;report=null;$("pngStats").textContent=typeof CompressionStream==="function"?"":"Native compression unavailable; canvas exporter selected.";$("summary").textContent="";$("report").textContent="No results.";$("after").width=1;$("after").height=1;$("progress").value=0;}
+function settings(){return {engine:$("engine").value,decodeBudget:Number($("decodeBudget").value)*MIB,budget:Number($("budget").value)*MIB,reference:Number($("reference").value)*MIB,radius:Number($("radius").value),k:Number($("k").value),runs:Number($("runs").value)};}
 function preflight(w,h,opts){
  const decode=planDecode(w,h,opts.decodeBudget,file.encodedBytes);
- const band=planSauvola(w,h,opts.radius,opts.budget);
- return {decode,band};
+ const band=(opts.engine==="banded"||opts.engine==="both")?planSauvola(w,h,opts.radius,opts.budget):null;
+ const rolling=opts.engine!=="banded"?planRollingSauvola(w,h,opts.budget):null;
+ return {decode,band,rolling};
 }
-function plan(){if(!file)return;try{const opts=settings(),p=preflight(file.w,file.h,opts);$("plan").textContent="Estimated decode working set "+mib(p.decode.estimatedBytes)+" · band height "+p.band.bandRows+" rows · tracked algorithm "+mib(p.band.trackedBytes)+" · full-frame estimate "+mib(file.w*file.h+16*(file.w+1)*(file.h+1))+". Orientation may change band height.";}catch(e){$("plan").textContent=e.message;}}
-for(const id of ["budget","decodeBudget","radius","k","reference","runs"])$(id).addEventListener("change",()=>{clear();plan();lock(false);});
+function plan(){if(!file)return;try{const opts=settings(),p=preflight(file.w,file.h,opts);$("plan").textContent="Estimated decode working set "+mib(p.decode.estimatedBytes)+(p.band?" · banded "+p.band.bandRows+" rows / "+mib(p.band.trackedBytes):"")+(p.rolling?" · rolling "+mib(p.rolling.trackedBytes):"")+" · full-frame estimate "+mib(file.w*file.h+16*(file.w+1)*(file.h+1))+". Orientation may change band height.";}catch(e){$("plan").textContent=e.message;}}
+for(const id of ["engine","budget","decodeBudget","radius","k","reference","runs"])$(id).addEventListener("change",()=>{clear();plan();lock(false);});
 async function loadFile(f){
  if(busy)return;clear();file=null;lock(true);$("cancel").disabled=true;
  const before=$("before");before.width=before.height=1;before.hidden=true;$("plan").textContent="Select an image to estimate allocations.";
@@ -61,12 +63,58 @@ $("run").addEventListener("click",async()=>{
  showOriginal(bitmap);if(cancelRequested)throw Error("Cancelled.");bitmap.close();bitmap=null;preparing=false;
  worker=new Worker("./worker.js",{type:"module"});$("cancel").disabled=false;
  worker.onerror=e=>{if(current===job)finish("Worker failed: "+e.message);};
- worker.onmessage=({data:d})=>{if(current!==job)return;if(d.type==="progress"){$("progress").value=d.value;$("status").textContent=d.stage+" · "+Math.round(d.value*100)+"%";}else if(d.type==="error"){finish(d.message);}else if(d.type==="done"){try{output=new Uint8Array(d.output);report={...d.report,decodeAndGrayscaleMs:decodeMs,decodeOnlyMs,decodePolicy:pre.decode,encodedDimensions:{width:file.w,height:file.h,format:file.format},device:{cores:navigator.hardwareConcurrency??null,memoryGiB:navigator.deviceMemory??null,userAgent:navigator.userAgent}};drawPreview(output,w,h);const b=report.medianMs.banded,r=report.medianMs.reference,p=report.samples.banded[0].trackedBytes;$("summary").textContent="Banded median "+b.toFixed(1)+" ms · "+mib(p)+" tracked"+(r===null?" · Reference "+report.referenceStatus:" · Reference median "+r.toFixed(1)+" ms · "+report.mismatchedPixelsAcrossRuns+" pixel mismatches across runs");$("report").textContent=JSON.stringify(report,null,2);$("progress").value=1;finish(report.mismatchedPixelsAcrossRuns>0?"Completed: parity FAILED.":"Completed.");}catch(e){clear();finish(e.message);}}};
+ worker.onmessage=({data:d})=>{if(current!==job)return;if(d.type==="progress"){$("progress").value=d.value;$("status").textContent=d.stage+" · "+Math.round(d.value*100)+"%";}else if(d.type==="error"){finish(d.message);}else if(d.type==="done"){try{output=new Uint8Array(d.output);report={...d.report,decodeAndGrayscaleMs:decodeMs,decodeOnlyMs,decodePolicy:pre.decode,encodedDimensions:{width:file.w,height:file.h,format:file.format},device:{cores:navigator.hardwareConcurrency??null,memoryGiB:navigator.deviceMemory??null,userAgent:navigator.userAgent}};drawPreview(output,w,h);$("summary").textContent=Object.entries(report.medianMs).map(([mode,ms])=>mode+": "+ms.toFixed(1)+" ms / "+mib(report.samples[mode][0].trackedBytes)+" tracked").join(" · ")+" · Reference "+report.referenceStatus+(report.mismatchedPixelsAcrossRuns===null?"":" · "+report.mismatchedPixelsAcrossRuns+" pixel mismatches across pairs");$("report").textContent=JSON.stringify(report,null,2);$("progress").value=1;finish(report.mismatchedPixelsAcrossRuns>0?"Completed: parity FAILED.":"Completed.");}catch(e){clear();finish(e.message);}}};
  worker.postMessage({input:gray.buffer,w,h,...opts},[gray.buffer]);$("status").textContent="Processing…";
  }catch(e){preparing=false;finish(cancelRequested?"Cancelled.":e.name==="InvalidStateError"?"Snapshot decode failed. Choose a valid local image and retry.":e.message);}finally{bitmap?.close();if(canvas){canvas.width=canvas.height=1;}}
 });
-$("cancel").addEventListener("click",()=>{if(preparing){cancelRequested=true;$("cancel").disabled=true;$("status").textContent="Cancelling after current decode step…";return;}if(!worker)return;job++;clear();finish("Cancelled.");});
+$("cancel").addEventListener("click",()=>{if(exportAbort){exportAbort.abort();$("cancel").disabled=true;$("status").textContent="Cancelling PNG export…";return;}if(preparing){cancelRequested=true;$("cancel").disabled=true;$("status").textContent="Cancelling after current decode step…";return;}if(!worker)return;job++;clear();finish("Cancelled.");});
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 $("export").addEventListener("click",()=>{if(report)download(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}),"cupe-image-benchmark.json");});
-$("save").addEventListener("click",async()=>{if(busy||!output||!file)return;lock(true);const c=document.createElement("canvas");try{const w=report.width,h=report.height;planDecode(w,h,settings().decodeBudget,file.encodedBytes);c.width=w;c.height=h;const ctx=c.getContext("2d");for(let y=0;y<h;y+=64){const n=Math.min(64,h-y),im=ctx.createImageData(w,n);for(let i=0;i<w*n;i++){const v=output[y*w+i],j=i*4;im.data[j]=im.data[j+1]=im.data[j+2]=v;im.data[j+3]=255;}ctx.putImageData(im,0,y);}const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));if(!blob)throw Error("PNG encoding failed.");download(blob,"cupe-sauvola.png");}catch(e){$("status").textContent=e.message;}finally{c.width=c.height=1;lock(false);}});
+async function canvasPng(data,w,h,signal,onProgress){
+ const c=document.createElement("canvas");
+ try{
+  planDecode(w,h,settings().decodeBudget,file.encodedBytes);
+  c.width=w;c.height=h;
+  const ctx=c.getContext("2d");
+  if(!ctx)throw Error("Canvas export unavailable");
+  for(let y=0;y<h;y+=64){
+   signal.throwIfAborted();
+   const n=Math.min(64,h-y),im=ctx.createImageData(w,n);
+   for(let i=0;i<w*n;i++){const v=data[y*w+i],j=i*4;im.data[j]=im.data[j+1]=im.data[j+2]=v;im.data[j+3]=255;}
+   ctx.putImageData(im,0,y);
+   onProgress(.95*(y+n)/h);
+   if((y/64)%8===7)await new Promise(resolve=>setTimeout(resolve,0));
+  }
+  signal.throwIfAborted();
+  const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));
+  signal.throwIfAborted();if(!blob)throw Error("PNG encoding failed.");
+  onProgress(1);
+  return {blob,stats:{width:w,height:h,outputBytes:blob.size,rgbaCanvasBytes:4*w*h,
+   note:"Nominal RGBA canvas size; not measured peak RAM."}};
+ }finally{c.width=c.height=1;}
+}
+$("save").addEventListener("click",async()=>{
+ if(busy||!output||!file||!report)return;
+ exportAbort=new AbortController();cancelRequested=false;lock(true);
+ const {signal}=exportAbort,w=report.width,h=report.height,mode=$("pngMode").value,start=performance.now();
+ const onProgress=p=>{$("progress").value=p;$("status").textContent="Encoding "+mode+" PNG · "+Math.round(100*p)+"%";};
+ try{
+  $("progress").value=0;$("status").textContent="Preparing "+mode+" PNG export…";
+  const result=mode==="stream"?await encodeGrayscalePng(output,w,h,{signal,onProgress}):await canvasPng(output,w,h,signal,onProgress);
+  signal.throwIfAborted();
+  const metrics={...result.stats,method:mode,ms:performance.now()-start};
+  report.pngExports={...report.pngExports,[mode]:metrics};
+  $("report").textContent=JSON.stringify(report,null,2);
+  $("pngStats").textContent=Object.values(report.pngExports).map(s=>s.method+": "+s.ms.toFixed(1)+" ms / "+mib(s.outputBytes)+" file"+(s.method==="stream"?" / "+(s.maxRawBlockBytes/1024).toFixed(1)+" KiB largest raw block":" / "+mib(s.rgbaCanvasBytes)+" nominal canvas")).join(" · ");
+  download(result.blob,"cupe-sauvola-"+mode+".png");
+  $("status").textContent="PNG encoded; download requested.";$("progress").value=1;
+ }catch(e){$("status").textContent=signal.aborted?"PNG export cancelled. Processed image retained.":e.message;}
+ finally{exportAbort=null;lock(false);}
+});
+if(typeof CompressionStream!=="function"){
+ $("pngMode").querySelector('option[value="stream"]').disabled=true;
+ $("pngMode").value="canvas";
+ $("pngStats").textContent="Native compression unavailable; canvas exporter selected.";
+}
+
 if("serviceWorker" in navigator){navigator.serviceWorker.register("../sw.js").then(()=>navigator.serviceWorker.ready).then(()=>{$("offline").textContent=navigator.serviceWorker.controller?"Offline cache active; verify airplane-mode reload.":"Cache installed; reload once online before offline testing.";}).catch(e=>{$("offline").textContent="Offline cache unavailable: "+e.message;});}else $("offline").textContent="Service worker unavailable.";
