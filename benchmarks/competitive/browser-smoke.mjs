@@ -35,7 +35,7 @@ try{
   const {targetId}=await cdp("Target.createTarget",{url:"about:blank"});
   ({sessionId}=await cdp("Target.attachToTarget",{targetId,flatten:true}));
   const evaluate=async expression=>{
-    const r=await cdp("Runtime.evaluate",{expression,returnByValue:true},sessionId);
+    const r=await cdp("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true},sessionId);
     if(r.exceptionDetails)throw Error("Browser evaluation failed: "+expression);
     return r.result.value;
   };
@@ -59,6 +59,14 @@ try{
   assert.equal(report.environment.secureContext,true);
   assert.equal(await evaluate('document.getElementById("save").disabled'),false);
   console.log("BROWSER_SMOKE "+JSON.stringify({summary:report.summary,environment:report.environment,wasmSha256:report.wasmSha256,glueSha256:report.glueSha256,cancelRetry:true}));
+  for(const engine of ["cupe","doxa"]){
+    const result=await evaluate(`new Promise((resolve,reject)=>{const w=new Worker("./memory-worker.js",{type:"module"});w.onerror=e=>{w.terminate();reject(Error(e.message));};w.onmessage=({data:d})=>{if(d.type==="done"){w.terminate();resolve(d.report);}};w.postMessage({engine:${JSON.stringify(engine)},smoke:true});})`);
+    assert.equal(result.complete,true,result.error);
+    assert.equal(result.samples.length,2);
+    assert.ok(result.phases.workloadStart&&result.phases.cooldownEnd);
+    assert.equal(result.inputSha256,"2dd9695d1e71d26f29e00d213384e7ccadbdb7ee83465933724efc37e4ec5e05");
+    console.log("MEMORY_SMOKE "+JSON.stringify({engine,complete:result.complete,phases:result.phases}));
+  }
 }finally{
   try{await cdp("Browser.close");}catch(e){console.warn("Chrome close:",e.message);}
   if(chrome.exitCode===null&&chrome.signalCode===null){
