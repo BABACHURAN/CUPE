@@ -9,7 +9,7 @@ function clear(){output=null;report=null;$("summary").textContent="";$("report")
 function settings(){return {engine:$("engine").value,decodeBudget:Number($("decodeBudget").value)*MIB,budget:Number($("budget").value)*MIB,reference:Number($("reference").value)*MIB,radius:Number($("radius").value),k:Number($("k").value),runs:Number($("runs").value)};}
 function preflight(w,h,opts){
  const decode=planDecode(w,h,opts.decodeBudget,file.encodedBytes);
- const band=opts.engine!=="rolling"?planSauvola(w,h,opts.radius,opts.budget):null;
+ const band=(opts.engine==="banded"||opts.engine==="both")?planSauvola(w,h,opts.radius,opts.budget):null;
  const rolling=opts.engine!=="banded"?planRollingSauvola(w,h,opts.budget):null;
  return {decode,band,rolling};
 }
