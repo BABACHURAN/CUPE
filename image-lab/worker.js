@@ -10,7 +10,7 @@ self.onmessage=async({data:d})=>{
  const compare=reference>=fullBytes;
  const samples={banded:[],reference:[]};let output=null,mismatches=0,completed=0;
  const total=runs*(compare?2:1);
- const report={build:1,startedUtc:new Date().toISOString(),width:w,height:h,parameters:opts,budgetBytes:budget,referenceBudgetBytes:reference,bandRows:plan.bandRows,fullFrameEstimatedBytes:fullBytes,inputBytes:gray.byteLength,runs,referenceStatus:compare?"compared":reference?"skipped: exceeds selected budget":"disabled",samples};
+ const report={build:2,startedUtc:new Date().toISOString(),width:w,height:h,parameters:opts,budgetBytes:budget,referenceBudgetBytes:reference,bandRows:plan.bandRows,fullFrameEstimatedBytes:fullBytes,inputBytes:gray.byteLength,runs,referenceStatus:compare?"compared":reference?"skipped: exceeds selected budget":"disabled",samples};
  for(let i=0;i<runs;i++){
  let a=null,b=null;output=null;
  const order=compare?(i%2?["reference","banded"]:["banded","reference"]):["banded"];
