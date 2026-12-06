@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/assets/cupe-banner.svg" alt="CUPE — Chirag's Unified Processing Engine" width="900">
+  <img src="docs/assets/cupe-banner.svg" alt="CUPE™ — Chirag's Unified Processing Engine" width="900">
 </p>
 
-# CUPE — Chirag's Unified Processing Engine
+# CUPE™ — Chirag's Unified Processing Engine
 
 Lightweight, offline-first unified document and image processing engine optimized for low-end hardware, with modular architecture and benchmark-driven development.
 
@@ -40,4 +40,4 @@ CUPE software is licensed under the [MIT License](LICENSE). Copyright © 2026 Ch
 
 CUPE™ branding is subject to the separate [branding policy](BRANDING.md). See [copyright](COPYRIGHT.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
-Official assets: [logo](docs/assets/cupe-logo.svg) · [banner](docs/assets/cupe-banner.svg) · [favicon](docs/assets/favicon.svg).
+Official assets: [logo](docs/assets/cupe-logo.svg) · [banner](docs/assets/cupe-banner.svg) · [wordmark](docs/assets/cupe-wordmark.svg) · [favicon](docs/assets/favicon.svg).
