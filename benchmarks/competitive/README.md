@@ -1,6 +1,6 @@
 # CUPE Competitive Benchmark Suite (CBS)
 
-Status: Build 4 browser lab committed; desktop comparison completed (see reports); browser integration CI and physical Android testing pending. Baseline: CUPE alpha.3 Build 6, merge commit 41d690c0ba2cd1c7bfe4e3028f8b0b17309d724d. Extends [benchmark protocol](../../docs/benchmark-protocol.md). No main or Toolbox changes. Doxa is approved as a benchmark-only dependency.
+Status: Focused desktop and single-device Android Doxa comparisons published. Browser and isolated memory worker smoke tests passed. Broader hardware and end-to-end tracks remain pending. Baseline: CUPE alpha.3 Build 6, merge commit 41d690c0ba2cd1c7bfe4e3028f8b0b17309d724d. Extends [benchmark protocol](../../docs/benchmark-protocol.md). No main or Toolbox changes. Doxa is approved as a benchmark-only dependency.
 
 ## Tracks
 
@@ -73,3 +73,11 @@ The [browser CI](https://github.com/BABACHURAN/CUPE/actions/workflows/cbs-browse
 Extract the package, open CMD in the extracted folder and run `python -m http.server 8080 --bind 127.0.0.1`. Desktop: open http://localhost:8080/benchmarks/competitive/browser/ in Chrome. Android: USB connect, use `adb reverse tcp:8080 tcp:8080` (select device with -s or -t when needed), open the same localhost address. Secure context required for Web Crypto. No public internet needed; local HTTP server must remain reachable. This package has no service worker and does not establish standalone offline reload.
 
 Start with 1 MP and 10 measured pairs, production schedule. Export JSON before selecting another size. Actual browser RAM requires separate controlled single-engine sessions; paired worker timings and WASM heap capacity are not physical RAM comparisons. Physical 2 GB tests remain unavailable unless suitable hardware is found.
+
+## Focused Android results (7 December 2026 IST)
+
+- [Published Android benchmark report](reports/doxa-android-2026-12-07.md) and [recomputable anonymized sample data](reports/doxa-android-2026-12-07.json).
+- [Desktop benchmark report](reports/doxa-desktop-2026-12-07.md).
+- [Isolated memory lab](browser/memory.html) and [validated package run](https://github.com/BABACHURAN/CUPE/actions/runs/47711003546). Use Monitor v2 with separately timed single-engine sessions; phase-aware PSS is preliminary, not exact engine RAM.
+
+Focused Doxa testing is complete. The broader CBS gates are not all closed: independent additional competitors, end-to-end pipelines and other device classes are not validated. Next work: reproducible regression baselines and exact optimization experiments; no new production dependency.
