@@ -1,0 +1,52 @@
+name: CBS browser lab
+on:
+  push:
+    branches: [dev-cbs]
+    paths:
+      - '.github/workflows/cbs-browser.yml'
+      - 'benchmarks/competitive/browser/**'
+      - 'benchmarks/competitive/browser-smoke.mjs'
+      - 'benchmarks/competitive/external-pair.js'
+      - 'benchmarks/competitive/doxa-adapter.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: cbs-doxa-compatibility
+          path: doxa-build
+          run-id: 47708234980
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Package standalone browser lab
+        run: |
+          mkdir -p cbs-package/benchmarks/competitive/browser/vendor cbs-package/src/core cbs-package/src/image
+          cp benchmarks/competitive/browser/{index.html,lab.js,worker.js} cbs-package/benchmarks/competitive/browser/
+          cp benchmarks/competitive/{fixtures.js,runner.js,external-pair.js,doxa-adapter.js} cbs-package/benchmarks/competitive/
+          cp src/core/runtime.js cbs-package/src/core/
+          cp src/image/sauvola.js cbs-package/src/image/
+          cp doxa-build/{doxa.mjs,doxa.wasm,LICENSE,SHA256SUMS,upstream-revision.txt,compiler.txt,toolchain-image.json} cbs-package/benchmarks/competitive/browser/vendor/
+          cp LICENSE cbs-package/LICENSE-CUPE
+          git rev-parse HEAD > cbs-package/CUPE-REVISION.txt
+          printf '%s\n' 'Run python -m http.server 8080 --bind 127.0.0.1 from this extracted folder.' 'Open http://localhost:8080/benchmarks/competitive/browser/ in Chrome.' 'Android: use USB ADB reverse tcp:8080 tcp:8080 and the same localhost URL.' 'No public network is required, but the local server must remain running. No service worker.' > cbs-package/START.txt
+          cd cbs-package/benchmarks/competitive/browser/vendor
+          sha256sum -c <(printf '%s  %s\n' 806b9e281ebdb25d6f9d3eff016ba06fe8c0dad150b70076e895a947fcadb2ba doxa.wasm 6a3a86bb50a9280f6fd437629a7b9aaff6c6409e7be61746ef11df52fe522d85 doxa.mjs)
+      - name: Headless Chrome integration smoke
+        run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory cbs-package > /tmp/cbs-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true; cat /tmp/cbs-http.log' EXIT
+          node benchmarks/competitive/browser-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cbs-browser-lab
+          path: cbs-package/
