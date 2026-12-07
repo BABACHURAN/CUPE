@@ -154,6 +154,7 @@ def main():
     try:
         while time.monotonic()-start<a.seconds:
             tick=time.monotonic()
+            wall_start_ms=time.time_ns()//1_000_000
             mem=fields(safe("shell","cat","/proc/meminfo"))
             cpu=cpu_ticks(safe("shell","cat","/proc/stat"))
             before=process_inventory(safe("shell","ps","-A"),a.package)
@@ -166,7 +167,7 @@ def main():
             plugged=re.findall(r"^\s*(?:AC|USB|Wireless|Dock) powered:\s*(true|false)",batt,re.M)
             def aggregate(key):
                 return sum(x[key] for x in processes if x[key] is not None) if cov[key.split("_")[0]]["complete"] else None
-            row={"elapsed_s":round(tick-start,3),"mem_total_kib":mem.get("MemTotal"),"mem_available_kib":mem.get("MemAvailable"),"swap_used_kib":mem["SwapTotal"]-mem["SwapFree"] if "SwapTotal" in mem and "SwapFree" in mem else None,"system_cpu_percent":cpu_percent(previous,cpu),"chrome_pss_kib":aggregate("pss_kib"),"chrome_rss_kib":aggregate("rss_kib"),"chrome_process_count":len(processes),"expected_process_count":len(set(before or {}) | set(after or {})),"pss_coverage_complete":cov["pss"]["complete"],"rss_coverage_complete":cov["rss"]["complete"],"thermal_status":status,"cpu_c":temps.get("CPU"),"gpu_c":temps.get("GPU"),"battery_c":temps.get("BATTERY"),"skin_c":temps.get("SKIN"),"battery_percent":int(level[1]) if level else None,"powered":("true" in plugged) if plugged else None,"sample_duration_s":round(time.monotonic()-tick,3)}
+            row={"host_start_ms":wall_start_ms,"host_end_ms":time.time_ns()//1_000_000,"elapsed_s":round(tick-start,3),"mem_total_kib":mem.get("MemTotal"),"mem_available_kib":mem.get("MemAvailable"),"swap_used_kib":mem["SwapTotal"]-mem["SwapFree"] if "SwapTotal" in mem and "SwapFree" in mem else None,"system_cpu_percent":cpu_percent(previous,cpu),"chrome_pss_kib":aggregate("pss_kib"),"chrome_rss_kib":aggregate("rss_kib"),"chrome_process_count":len(processes),"expected_process_count":len(set(before or {}) | set(after or {})),"pss_coverage_complete":cov["pss"]["complete"],"rss_coverage_complete":cov["rss"]["complete"],"thermal_status":status,"cpu_c":temps.get("CPU"),"gpu_c":temps.get("GPU"),"battery_c":temps.get("BATTERY"),"skin_c":temps.get("SKIN"),"battery_percent":int(level[1]) if level else None,"powered":("true" in plugged) if plugged else None,"sample_duration_s":round(time.monotonic()-tick,3)}
             previous=cpu
             rows.append({"metrics":row,"processes":processes,"coverage":cov,"inventory_stable":before is not None and after is not None and before==after})
             print(f'{row["elapsed_s"]:6.1f}s | processes {row["chrome_process_count"]}/{row["expected_process_count"]} | PSS KiB {row["chrome_pss_kib"]} | available KiB {row["mem_available_kib"]} | CPU {row["system_cpu_percent"]}% | thermal {status}',flush=True)
