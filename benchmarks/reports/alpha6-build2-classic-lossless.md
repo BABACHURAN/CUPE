@@ -26,7 +26,7 @@ Reuse Toolbox asset lib-3.js from commit 5624c662bf3d7289bf19c4ed0b282301d2525ed
 Independent qpdf syntax/stream check passed for both PDFs. Poppler extracted identical text, image data and 144 DPI page rasters byte-for-byte; selected metadata and page geometry fields matched. Second pass kept the already optimized original. This is one controlled, intentionally compressible fixture, not a typical real PDF or a comparison against Toolbox Light mode. No Android timing or physical RAM claim.
 
 ## Hardening
-Added page-tree cycle/parent/count checks and three further fallback cases (cyclic page tree, inconsistent count, valid xref-stream PDF). See [stricter CI run](https://github.com/BABACHURAN/CUPE/actions/runs/47764140643) for actual status.
+Added page-tree cycle/parent/count checks and three further fallback cases (cyclic page tree, inconsistent count, valid xref-stream PDF). [Stricter CI run 47764140643](https://github.com/BABACHURAN/CUPE/actions/runs/47764140643) and regression run 47764140571 both passed. The final fixture again shrank from 20,657 to 4,472 bytes (78.35%); this run took 96.78 ms for one operation. All 11 fallback cases retained the input exactly. Independent qpdf and Poppler checks again passed. Both timing observations are single cloud runs, not comparable benchmark medians. [Download synthetic evidence](https://github.com/BABACHURAN/CUPE/actions/runs/47764140643/artifacts/16035860298).
 
 ## Remaining Build 2 gates
 Broader fixtures, genuine encrypted/signed PDFs and independent corpus validation; same-input benchmark against pinned Toolbox Light; isolated worker and cancellation/resource stress; physical Android testing. Do not integrate into Toolbox yet. Raster Build 3 remains separate.
