@@ -175,6 +175,30 @@ export function guardedSquaredPixel(p,mean,variance,k,R,omk,c,fast){
  }
  return p>mean*(1+k*(Math.sqrt(variance)/R-1))?255:0;
 }
+// Build 3: reciprocal normalization only for the invariant interior population.
+// n is a positive safe integer <= MAX_SAFE_INTEGER/65025, so 1/n is normal.
+// Multiplication by its rounded reciprocal adds at most ~2u relative error
+// to the exact mean/second moment (u=2^-53); versus division, absolute
+// differences are < 1e-12 and < 1e-10 respectively. Variance after clamping
+// differs by < 1e-9; c*mean^2 <= 16 on the guarded R range.
+// Use wider dispatch margins than Build 2.1 to cover these differences.
+// Near the boundary, or outside the guarded R range, use the unmodified
+// Build 2.1 division-based decision. No output tolerance is permitted.
+export function reciprocalInteriorPixel(p,sum,square,n,inv,k,R,omk,c,fast){
+ if(fast){
+  const mean=sum*inv,second=square*inv;
+  const variance=Math.max(0,second-mean*mean);
+  const A=p-mean*omk;
+  if(A < -1e-8)return 0;
+  if(A > 1e-8){
+   const D=A*A-c*mean*mean*variance;
+   if(D>1e-5)return 255;
+   if(D< -1e-5)return 0;
+  }
+ }
+ const mean=sum/n,second=square/n;
+ return guardedSquaredPixel(p,mean,Math.max(0,second-mean*mean),k,R,omk,c,fast);
+}
 function rollingRow(input,out,cols,squares,w,h,y,r,k,R,omk,c,fast){
  const leaving=y-r-1,entering=y+r;
  if(y>0){
@@ -208,13 +232,12 @@ function rollingRow(input,out,cols,squares,w,h,y,r,k,R,omk,c,fast){
  if(x<interiorEnd){
   if(x>0){sum+=cols[x+r];square+=squares[x+r];}
   const n=rows*(2*r+1);
-  let mean=sum/n,second=square/n,variance=Math.max(0,second-mean*mean);
-  out[offset+x]=guardedSquaredPixel(input[offset+x],mean,variance,k,R,omk,c,fast);
+  const inv=fast?1/n:0;
+  out[offset+x]=reciprocalInteriorPixel(input[offset+x],sum,square,n,inv,k,R,omk,c,fast);
   for(x++;x<interiorEnd;x++){
    const a=x-r-1,b=x+r;
    sum+=cols[b]-cols[a];square+=squares[b]-squares[a];
-   mean=sum/n;second=square/n;variance=Math.max(0,second-mean*mean);
-   out[offset+x]=guardedSquaredPixel(input[offset+x],mean,variance,k,R,omk,c,fast);
+   out[offset+x]=reciprocalInteriorPixel(input[offset+x],sum,square,n,inv,k,R,omk,c,fast);
   }
  }
  // Right edge, including narrow images with overlapping edge regions.
