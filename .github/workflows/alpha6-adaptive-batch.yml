@@ -1,0 +1,100 @@
+name: Alpha 6 adaptive batch processing experiment
+on:
+  push:
+    branches: [research-alpha6-unified-compression]
+    paths: ['.github/workflows/alpha6-adaptive-batch.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare validators and guarded browser driver
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/evidence
+          npm test | tee /tmp/evidence/unit-tests.txt
+          python -m pip install Pillow==11.3.0 pypdfium2==4.30.0
+          sudo apt-get update
+          sudo apt-get install -y qpdf poppler-utils mupdf-tools
+          python -m pip freeze > /tmp/evidence/python-versions.txt
+          dpkg-query -W qpdf poppler-utils mupdf-tools > /tmp/evidence/system-versions.txt
+          python benchmarks/pdf-stress/prepare.py --out /tmp/unused-lab | tee /tmp/evidence/assets.txt
+          python - <<'PY'
+          import pathlib
+          p=pathlib.Path('benchmarks/large-pdf/stress-generated.mjs')
+          s=p.read_text()
+          anchor="await download.saveAs(resolve(captureDir,kind+'.pdf'));"
+          assert s.count(anchor)==1
+          s=s.replace(anchor,anchor+"\n   if(!await page.evaluate(()=>window.releaseDiagnosticOutput()))throw Error('OPFS release failed');")
+          p.write_text(s)
+          PY
+          cd benchmarks/large-pdf
+          base=https://raw.githubusercontent.com/BABACHURAN/chirags-toolbox/5624c662bf3d7289bf19c4ed0b282301d2525ed2
+          curl -fsSL "$base/package.json" -o package.json
+          curl -fsSL "$base/package-lock.json" -o package-lock.json
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Smoke and 500MB paired-workload comparison
+        env:
+          CUPE_PSS_LIMIT_KIB: 1572864
+        run: |
+          set -euo pipefail
+          python -m http.server 8080 --bind 127.0.0.1 >/tmp/server.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          url=http://127.0.0.1:8080/benchmarks/adaptive-batch/
+          for i in $(seq 1 30); do curl -fsS "$url" >/dev/null && break; sleep 1; done
+          curl -fsS "$url" >/dev/null
+          for pages in 2 50; do
+            python benchmarks/pdf-stress/generate.py --out /tmp/fixture --pages "$pages" --raw-pages "$pages"
+            cp /tmp/fixture/manifest.json "/tmp/evidence/manifest-$pages.json"
+            source=/tmp/fixture/scan-stress.pdf
+            qpdf --check "$source"
+            python benchmarks/pdf-optimization/verify.py "$source" --pages "$pages" --out "/tmp/evidence/source-$pages-rasters.json"
+            if [ "$pages" = 2 ]; then order="baseline abp-zero abp-cooldown"; else order="abp-cooldown abp-zero baseline"; fi
+            for variant in $order; do
+              label="$pages-$variant"
+              node benchmarks/large-pdf/stress-generated.mjs "$url" /tmp/fixture "/tmp/evidence/run-$label.json" scan "$variant" /tmp/outputs
+              python - "$pages" "$variant" <<'PY'
+          import json,sys,pathlib
+          d=pathlib.Path('/tmp/evidence');pages=int(sys.argv[1]);v=sys.argv[2];label=f'{pages}-{v}';r=json.loads((d/f'run-{label}.json').read_text())['results'][0];p=r.get('report') or {}
+          row={'pages':pages,'variant':v,'status':r['status'],'selected':p.get('selected'),'reason':p.get('reason'),'inputBytes':r['bytes'],'outputBytes':p.get('outputBytes'),'changedImages':p.get('changedImages'),'batches':len(p.get('batches',[])),'peakRetainedBytes':p.get('peakRetainedBytes',p.get('retainedReplacementBytes')),'wallMs':r.get('wallMs'),'sampledPeakPssKiB':r.get('sampledPeakPssKiB'),'sampledPeakAllPhasesPssKiB':r.get('sampledPeakAllPhasesPssKiB'),'guard':r.get('guard'),'errors':r.get('errors',[])[-2:]}
+          (d/f'result-{label}.json').write_text(json.dumps(row,indent=2));print('ABP_RESULT '+json.dumps(row))
+          assert r['status']=='complete' and p.get('selected')==('lossless-scan' if v=='baseline' else 'abp-lossless') and p['outputBytes']<r['bytes'] and p['changedImages']==pages, row
+          if v!='baseline':
+              batches=p['batches']
+              assert batches[0]['startPage']==0 and batches[-1]['endPage']==pages
+              assert all(b['endPage']>b['startPage'] and b['endPage']-b['startPage']<=3 and b['batchBytes']<=32*1048576 for b in batches)
+              assert all(a['endPage']==b['startPage'] for a,b in zip(batches,batches[1:]))
+          PY
+              candidate=/tmp/outputs/scan.pdf
+              python benchmarks/pdf-optimization/verify.py "$candidate" --pages "$pages" --out "/tmp/evidence/$label-rasters.json" --reference "/tmp/evidence/source-$pages-rasters.json"
+              python benchmarks/pdf-stress/structure_check.py "$source" "$candidate" --out "/tmp/evidence/$label-structure.json"
+              python -c 'import json,sys; assert json.load(open(sys.argv[1]))["passed"]' "/tmp/evidence/$label-structure.json"
+              echo "ABP_GATE_PASS $label"
+              rm -rf /tmp/outputs
+            done
+            rm -rf /tmp/fixture
+          done
+      - name: Archive raw evidence
+        if: always()
+        run: |
+          mkdir -p /tmp/evidence
+          test ! -f /tmp/server.log || cp /tmp/server.log /tmp/evidence/
+          cd /tmp/evidence
+          sha256sum * > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpha6-adaptive-batch
+          path: /tmp/evidence/
