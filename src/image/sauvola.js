@@ -234,10 +234,30 @@ function rollingRow(input,out,cols,squares,w,h,y,r,k,R,omk,c,fast){
   const n=rows*(2*r+1);
   const inv=fast?1/n:0;
   out[offset+x]=reciprocalInteriorPixel(input[offset+x],sum,square,n,inv,k,R,omk,c,fast);
-  for(x++;x<interiorEnd;x++){
-   const a=x-r-1,b=x+r;
-   sum+=cols[b]-cols[a];square+=squares[b]-squares[a];
-   out[offset+x]=reciprocalInteriorPixel(input[offset+x],sum,square,n,inv,k,R,omk,c,fast);
+  // Build 4: dispatch once per row, inline the guarded reciprocal hot path.
+  // Preserve the first interior sample and exact division fallback.
+  if(fast){
+   for(x++;x<interiorEnd;x++){
+    const a=x-r-1,b=x+r;
+    sum+=cols[b]-cols[a];square+=squares[b]-squares[a];
+    const p=input[offset+x],mean=sum*inv,second=square*inv;
+    const variance=Math.max(0,second-mean*mean),A=p-mean*omk;
+    if(A < -1e-8){out[offset+x]=0;continue;}
+    if(A > 1e-8){
+     const D=A*A-c*mean*mean*variance;
+     if(D>1e-5){out[offset+x]=255;continue;}
+     if(D< -1e-5){out[offset+x]=0;continue;}
+    }
+    const exactMean=sum/n,exactSecond=square/n;
+    out[offset+x]=guardedSquaredPixel(p,exactMean,Math.max(0,exactSecond-exactMean*exactMean),k,R,omk,c,true);
+   }
+  }else{
+   for(x++;x<interiorEnd;x++){
+    const a=x-r-1,b=x+r;
+    sum+=cols[b]-cols[a];square+=squares[b]-squares[a];
+    const mean=sum/n,variance=Math.max(0,square/n-mean*mean);
+    out[offset+x]=input[offset+x]>mean*(1+k*(Math.sqrt(variance)/R-1))?255:0;
+   }
   }
  }
  // Right edge, including narrow images with overlapping edge regions.
