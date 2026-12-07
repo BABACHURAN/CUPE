@@ -81,7 +81,7 @@ export async function runDiagnostic({width=1000,height=1000,mode="cooperative",o
  report.summary={measuredComplete:m.length,engines:Object.fromEntries(names.map(n=>[n,{ms:stats(m.map(r=>r.samples[n].ms)),
   byPosition:[0,1,2,3].map(pos=>stats(m.filter(r=>r.order[pos]===n).map(r=>r.samples[n].ms))),
   ...(mode==="instrumented"?{yieldCount:stats(m.map(r=>r.samples[n].yieldCount)),yieldWaitMs:stats(m.map(r=>r.samples[n].yieldWaitMs)),wallMinusWaitMs:stats(m.map(r=>r.samples[n].wallMinusWaitMs))}:{})}])),
-  pairedRatios:{build4aOverBuild21:ratios("build4a","build21"),build4aOverBuild3:ratios("build4a","build3"),build21OverBuild3:ratios("build21","build3"),build21OverBuild4a:ratios("build21","build4b"),build3OverBuild4a:ratios("build3","build4b"),build4aOverBuild4a:ratios("build4a","build4b")},
+  pairedRatios:{build4aOverBuild21:ratios("build4a","build21"),build4aOverBuild3:ratios("build4a","build3"),build21OverBuild3:ratios("build21","build3"),build21OverBuild4b:ratios("build21","build4b"),build3OverBuild4b:ratios("build3","build4b"),build4aOverBuild4b:ratios("build4a","build4b")},
   comparedPixels:report.rounds.filter(r=>r.phase==="measured").flatMap(r=>r.parity).reduce((s,p)=>s+p.comparedPixels,0),
   mismatchedPixels:report.rounds.filter(r=>r.phase==="measured").flatMap(r=>r.parity).reduce((s,p)=>s+p.mismatchedPixels,0)};
  report.finishedUtc=new Date().toISOString();return report;
