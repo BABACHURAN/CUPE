@@ -1,0 +1,131 @@
+name: Alpha 6 structural and quality-factor sweep
+on:
+  push:
+    branches: [research-alpha6-unified-compression]
+    paths: ['.github/workflows/alpha6-structure-quality.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  factors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        group: [structure, quality-grid]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare research harness
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/evidence /tmp/outputs
+          python -m pip install Pillow==11.3.0 pypdfium2==4.30.0 numpy==2.2.6 scikit-image==0.25.2
+          sudo apt-get update
+          sudo apt-get install -y qpdf poppler-utils mupdf-tools
+          python -m pip freeze > /tmp/evidence/python-versions.txt
+          dpkg-query -W qpdf poppler-utils mupdf-tools > /tmp/evidence/system-versions.txt
+          python benchmarks/pdf-stress/prepare.py --out /tmp/stress-lab | tee /tmp/evidence/assets.txt
+          cd benchmarks/large-pdf
+          base=https://raw.githubusercontent.com/BABACHURAN/chirags-toolbox/5624c662bf3d7289bf19c4ed0b282301d2525ed2
+          curl -fsSL "$base/package.json" -o package.json
+          curl -fsSL "$base/package-lock.json" -o package-lock.json
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Run selected factor group
+        env:
+          GROUP: ${{ matrix.group }}
+          CUPE_PSS_LIMIT_KIB: 6291456
+        run: |
+          set -euo pipefail
+          python /tmp/stress-lab/serve.py --dir /tmp/stress-lab --events /tmp/events.jsonl >/tmp/server.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/ >/dev/null
+          run() {
+            local label="$1" folder="$2" profile="$3" detail="$4"
+            local source candidate status
+            source=$(find "$folder" -maxdepth 1 -name '*.pdf' -print -quit)
+            candidate="/tmp/outputs/$label/scan.pdf"
+            cp "$folder/manifest.json" "/tmp/evidence/$label-manifest.json"
+            qpdf --check "$source"
+            node benchmarks/large-pdf/stress-generated.mjs "http://127.0.0.1:8080/?quality=$profile" "$folder" "/tmp/evidence/$label-run.json" scan cleanup-transfer-early-destroy "/tmp/outputs/$label"
+            status=$(python -c 'import json,sys;print(json.load(open(sys.argv[1]))["results"][0]["status"])' "/tmp/evidence/$label-run.json")
+            if [ "$status" != complete ]; then echo "FACTOR_STOP $label $status"; return 0; fi
+            qpdf --check "$candidate"
+            python benchmarks/pdf-stress/structure_check.py "$source" "$candidate" --out "/tmp/evidence/$label-structure.json"
+            pdftotext -layout "$source" /tmp/source.txt
+            pdftotext -layout "$candidate" /tmp/candidate.txt
+            if cmp -s /tmp/source.txt /tmp/candidate.txt; then echo true > "/tmp/evidence/$label-text-match.txt"; else echo false > "/tmp/evidence/$label-text-match.txt"; fi
+            if [ "$label" = shared1000 ]; then
+              qpdf --empty --pages "$source" 1,500,1000 -- /tmp/source-sample.pdf
+              qpdf --empty --pages "$candidate" 1,500,1000 -- /tmp/candidate-sample.pdf
+              source=/tmp/source-sample.pdf
+              candidate=/tmp/candidate-sample.pdf
+            fi
+            if [ "$detail" = yes ]; then
+              python benchmarks/pdf-quality/assess.py "$source" "$candidate" --profile high --detail --out "/tmp/evidence/$label-quality.json"
+            else
+              python benchmarks/pdf-quality/assess.py "$source" "$candidate" --profile high --out "/tmp/evidence/$label-quality.json"
+            fi
+            rm -rf "/tmp/outputs/$label"
+          }
+          if [ "$GROUP" = structure ]; then
+            python benchmarks/pdf-stress/structures.py /tmp/structure-fixtures
+            cp /tmp/structure-fixtures/preflight-manifest.json /tmp/evidence/
+            # Verify external rejection of protected / truncated inputs.
+            # No password cracking or damaged-input raster attempts.
+            qpdf --password=fixture-user --check /tmp/structure-fixtures/encrypted.pdf
+            set +e
+            qpdf --check /tmp/structure-fixtures/encrypted.pdf > /tmp/evidence/encrypted-preflight.log 2>&1; encrypted_rc=$?
+            qpdf --check /tmp/structure-fixtures/truncated.pdf > /tmp/evidence/truncated-preflight.log 2>&1; truncated_rc=$?
+            set -e
+            test "$encrypted_rc" -ne 0
+            test "$truncated_rc" -ne 0
+            echo "PREFLIGHT_REJECT protected=$encrypted_rc truncated=$truncated_rc (external qpdf gate only)"
+            for label in geometry colors alpha bigpixel interactive shared1000; do
+              run "$label" "/tmp/structure-fixtures/$label" high no
+            done
+          else
+            python benchmarks/pdf-quality/fixtures.py /tmp/quality-fixtures
+            for profile in high q90 q85 q80 q75 dpi250 dpi200; do
+              run "$profile" /tmp/quality-fixtures "$profile" yes
+            done
+          fi
+          python - <<'PY'
+          import json,pathlib
+          d=pathlib.Path('/tmp/evidence');rows=[]
+          for path in sorted(d.glob('*-run.json')):
+              label=path.name[:-9];r=json.loads(path.read_text())['results'][0];p=r.get('report') or {}
+              row={'case':label,'status':r['status'],'inputBytes':r['bytes'],'pages':r['pages'],'outputBytes':p.get('outputBytes'),'wallMs':r.get('wallMs'),'sampledPeakAllPhasesPssKiB':r.get('sampledPeakAllPhasesPssKiB'),'dpi':p.get('dpi'),'jpegQuality':p.get('jpegQuality'),'guard':r.get('guard')}
+              if r['status']=='complete':
+                  q=json.loads((d/f'{label}-quality.json').read_text());s=json.loads((d/f'{label}-structure.json').read_text())
+                  m=[m for x in q['measurements'] for m in [x['full'],*x.get('regions',{}).values()]]
+                  full_text=(d/f'{label}-text-match.txt').read_text().strip()=='true'
+                  clean=len(p['cleanupResults'])==r['pages'] and all(x['result'] is True for x in p['cleanupResults']) and p.get('inputBytesAfterLoad')==0
+                  eligible=q['passed'] and s['passed'] and full_text and clean and p['outputBytes']<r['bytes']
+                  row.update(qualityPass=q['passed'],structurePass=s['passed'],textMatches=full_text,resourceChecks=clean,worstPsnrDb=min((x['psnrDb'] for x in m if x['psnrDb'] is not None),default=None),worstSsim=min((x['ssim'] for x in m if x['ssim'] is not None),default=None),qualityScope='3 sampled pages' if label=='shared1000' else 'all pages',disposition='eligible-for-further-validation' if eligible else 'reject',structureFailures=s['failures'][:15],qualityFailures=q['failures'][:15])
+              else:row.update(disposition='reject-no-output',errors=r.get('errors',[])[-2:])
+              rows.append(row);print('FACTOR_RESULT '+json.dumps(row))
+          (d/'summary.json').write_text(json.dumps(rows,indent=2))
+          PY
+      - name: Archive evidence
+        if: always()
+        run: |
+          mkdir -p /tmp/evidence
+          for f in /tmp/events.jsonl /tmp/server.log; do test ! -f "$f" || cp "$f" /tmp/evidence/; done
+          cd /tmp/evidence
+          sha256sum * > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: factors-${{ matrix.group }}
+          path: /tmp/evidence/
