@@ -1,0 +1,38 @@
+name: Alpha 5 packed PDF benchmark
+on:
+  push:
+    branches: [research-alpha5-packed-pdf]
+    paths:
+      - 'benchmarks/packed-pdf/compare.mjs'
+      - 'benchmarks/packed-pdf/writer.js'
+      - '.github/workflows/alpha5-packed-pdf-benchmark.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Fetch and verify frozen baseline
+        run: |
+          curl --fail --location --retry 3 --output /tmp/toolbox-pdf-lib.cjs https://raw.githubusercontent.com/BABACHURAN/chirags-toolbox/5624c662bf3d7289bf19c4ed0b282301d2525ed2/assets/lib-3.js
+          echo "0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f  /tmp/toolbox-pdf-lib.cjs" | sha256sum --check
+          test "$(git hash-object /tmp/toolbox-pdf-lib.cjs)" = edb12c72cdaa11b608eb5967cf1531892b7f3b31
+      - name: Run paired benchmark
+        run: |
+          set -o pipefail
+          lscpu
+          node --expose-gc benchmarks/packed-pdf/compare.mjs /tmp/toolbox-pdf-lib.cjs | tee alpha5-pdf-benchmark.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpha5-pdf-benchmark
+          path: |
+            alpha5-pdf-benchmark.json
+            alpha5-pdf-benchmark.log
+          if-no-files-found: warn
