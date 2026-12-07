@@ -16,7 +16,7 @@ jobs:
       - name: Package local assets and pinned PDF library
         run: |
           mkdir -p alpha5-mobile/benchmarks/packed-pdf alpha5-mobile/benchmarks/competitive
-          cp benchmarks/packed-pdf/{index.html,mobile-worker.js,writer.js} alpha5-mobile/benchmarks/packed-pdf/
+          cp benchmarks/packed-pdf/{index.html,mobile-worker.js,writer.js,ram.html,ram-worker.js,sample-pss.py} alpha5-mobile/benchmarks/packed-pdf/
           cp benchmarks/competitive/*.js alpha5-mobile/benchmarks/competitive/
           cp -r src alpha5-mobile/
           cp LICENSE alpha5-mobile/
