@@ -27,7 +27,13 @@ const input=new Blob([source],{type:'application/pdf'}),start=performance.now(),
 assert.equal(out.selected,'tidy',JSON.stringify(out.attempts));assert.ok(out.outputBytes<input.size);assert.equal(out.attempts[0].status,'accepted');
 await writeFile(dir+'/original.pdf',source);await writeFile(dir+'/optimized.pdf',new Uint8Array(await out.blob.arrayBuffer()));
 const again=await compressClassicPdf(out.blob,{lib});assert.equal(again.blob,out.blob);assert.equal(again.selected,'original');
+const cyclic=objects();cyclic[1]='<< /Type /Pages /Kids [2 0 R] /Count 2 >>';
+const wrongCount=objects();wrongCount[1]='<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 3 >>';
+const xrefStream=await lib.PDFDocument.create();xrefStream.addPage();const xrefBytes=await xrefStream.save({useObjectStreams:true});
 const cases=[
+ ['cyclic-page-tree',make(cyclic)],
+ ['incorrect-page-count',make(wrongCount)],
+ ['xref-stream',xrefBytes],
  ['forms',make(objects('/AcroForm << /Fields [] >>'),'/Info 9 0 R')],
  ['annotation',make(objects('','/Annots []'),'/Info 9 0 R')],
  ['signed-permissions',make(objects('/Perms << /DocMDP 9 0 R >>'),'/Info 9 0 R')],
