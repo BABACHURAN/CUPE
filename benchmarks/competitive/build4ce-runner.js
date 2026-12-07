@@ -13,11 +13,6 @@ export const params={radius:15,k:.2,R:128,budgetBytes};
 export function stats(a){const v=[...a].sort((x,y)=>x-y),q=p=>{const i=(v.length-1)*p,l=Math.floor(i);return v[l]+(v[Math.ceil(i)]-v[l])*(i-l)};return {count:v.length,median:q(.5),iqr:q(.75)-q(.25),min:v[0],max:v.at(-1)};}
 export async function pipeline(name,input,w,h,ctx,opts=params){
  if(name==="4A+PNG"){
-  const release=ctx.reserve(w*h);
-  try{
-   // Kernel output's reservation overlaps the external hold during creation;
-   // release the external hold before running, then reserve it again while encoding.
-  }finally{release();}
   const output=await a(input,w,h,{...ctx,reportProgress:v=>ctx.reportProgress(v*.5)},opts);
   const hold=ctx.reserve(output.byteLength);
   let block;
