@@ -6,33 +6,29 @@
 
 Lightweight, offline-first unified document and image processing engine optimized for low-end hardware, with modular architecture and benchmark-driven development.
 
-**Latest experimental release: [v0.2.0-alpha.4 — binary scanner](https://github.com/BABACHURAN/CUPE/releases/tag/v0.2.0-alpha.4)**
+**v0.2.0-alpha.4 — Experimental binary scanner prerelease (release branch)**
 
-[Try Alpha 4 Scan Lab](https://raw.githack.com/BABACHURAN/CUPE/v0.2.0-alpha.4/scan-lab/index.html) · [Standalone ZIP](https://github.com/BABACHURAN/CUPE/releases/download/v0.2.0-alpha.4/cupe-alpha4-scan-lab.zip) · [Complete benchmark report](https://github.com/BABACHURAN/CUPE/blob/release-alpha4-scan-lab/benchmarks/reports/alpha4-release-report.md)
+[Real-photo Scan Lab](https://raw.githack.com/BABACHURAN/CUPE/release-alpha4-scan-lab/scan-lab/index.html) · [Alpha 4 release notes](docs/releases/v0.2.0-alpha.4.md) · [Published prerelease](https://github.com/BABACHURAN/CUPE/releases/tag/v0.2.0-alpha.4) · [Benchmark graphs & complete evidence](benchmarks/reports/alpha4-release-report.md)
 
-Alpha 4 is published as a prerelease on its dedicated release branch and frozen tag. The default branch remains the earlier foundation/Alpha 3 code line; checking out main does not install Alpha 4. Toolbox production is unchanged.
+The P32 binary scanner and Y16 compatibility candidate are available for evaluation. The proposed unified architecture below is not fully implemented. No production integration.
 
-## Alpha 4 — measured performance
+Target: Android devices with 2–4 GB RAM. Parent: [Chirag's Toolbox](https://github.com/BABACHURAN/chirags-toolbox).
 
-P32 uses guarded rolling Sauvola thresholding, cooperative browser scheduling and bounded 1-bit PNG blocks; Y16 provides an 8-bit compatibility option. No new runtime dependencies. Exact binary output, not lossless preservation of arbitrary color images.
+## Alpha 4 benchmark highlights
 
-| 12.53 MP Android workload | 4A baseline | Alpha 4 P32 |
+Tested on a 4 GiB browser-reported Android device. Results are specific to the tested 12.53 MP binary-scanning workloads, not general PDF processing.
+
+| Metric | 4A baseline | Alpha 4 P32 |
 |---|---:|---:|
 | Real-photo pipeline median (extended comparison) | 571.95 ms | 342.50 ms |
-| Synthetic 100-operation workload | 44.240 s | 26.169 s |
+| Synthetic workload, 100 operations | 44.240 s | 26.169 s |
 | Tracked pipeline allocation | 12.01 MiB | 114.92 KiB |
 | Real-photo output PNG | 283,460 B | 206,169 B |
 | Sampled active median browser PSS | 355.85 MiB | 358.32 MiB |
 
-![Real-photo scanning pipeline latency](https://raw.githubusercontent.com/BABACHURAN/CUPE/e3e02fd949da4ea88ed4f2301d7cb8413680130c/benchmarks/reports/assets/alpha4/real-scan-latency.svg)
+Real-photo paired throughput improved 67.33% in the extended session; median latency fell 40.12%. The 99.07% tracked-allocation reduction is **not a physical RAM saving**. Preliminary Android PSS testing is inconclusive because idle browser memory differed and sampling was slow. Both sustained workloads completed, with matching final decoded hashes. No new runtime dependencies. Initial real-photo parity and synthetic single-page PDF embedding tests passed. Existing PDF embedding expands packed samples to RGB.
 
-On the tested phone, extended real-photo comparison gave 67.33% higher paired throughput and 40.12% lower median latency; all six real-photo paired comparisons passed exact decoded pixel checks. The 100-operation tests ran in separate fixed-order sessions; both completed and final decoded hashes matched. The 99.07% lower tracked working allocation is not a physical RAM reduction. Actual Android PSS advantage is inconclusive: different idle baselines, limited samples and roughly four-second sample windows. 2 GB testing and wider real-photo validation remain outstanding.
-
-[Android synthetic results](https://github.com/BABACHURAN/CUPE/blob/release-alpha4-scan-lab/benchmarks/reports/build51-android-results-2026-12-07.md) · [Real-photo results](https://github.com/BABACHURAN/CUPE/blob/release-alpha4-scan-lab/benchmarks/reports/alpha4-real-scan-android-2026-12-07.md) · [Android physical RAM study](https://github.com/BABACHURAN/CUPE/blob/release-alpha4-scan-lab/benchmarks/reports/alpha4-android-physical-ram-2026-12-07.md) · [Cloud results](https://github.com/BABACHURAN/CUPE/blob/release-alpha4-scan-lab/benchmarks/reports/build51-cloud-results-2026-12-07.md) · [PDF compatibility](https://github.com/BABACHURAN/CUPE/blob/release-alpha4-scan-lab/benchmarks/reports/build51-pdf-compat-results-2026-12-07.md) · [Release CI](https://github.com/BABACHURAN/CUPE/actions/runs/47740278431)
-
-Current scope: shared runtime, image preparation, binary scanning and PNG encoding. The full unified engine is a roadmap, not a completed suite. Next priority: direct packed binary PDF embedding (the existing PDF library expands packed PNG to RGB). General PDF compression, multipage validation, and production integration remain future work.
-
-Target: Android devices with 2–4 GB RAM. Parent: [Chirag's Toolbox](https://github.com/BABACHURAN/chirags-toolbox).
+[Full Android RAM report](benchmarks/reports/alpha4-android-physical-ram-2026-12-07.md)
 
 ## Architecture & workflow
 
@@ -56,7 +52,7 @@ The diagram represents the proposed standalone engine architecture, not implemen
 Extract Embedded Images; Batch Image Resizer; Image Format Converter; Word to PDF; PowerPoint to PDF; Invoice & Receipt Generator; CSV / Excel Converter; ZIP Extractor & Creator; PDF OCR (searchable PDF); Fun Photo Booth; Image Upscaler; Graph & Chart Generator.
 
 ## Foundation
-Foundation development has started. [Core specification](docs/core-specification.md) · [Playground source](playground/index.html). Initial runtime, synthetic benchmark runner and unit tests are committed. Run `npm test` locally; serve the repository with `npm run serve` and open `/playground/`. [Open CUPE Lab](https://babachuran.github.io/CUPE/playground/). Initial Android smoke test succeeded. Resource-profile dashboard, synthetic worker tasks, JSON export and offline shell caching are committed but not yet validated on-device. For current experimental scanner evidence, see Alpha 4 above. Main retains the existing engine code; no production integration yet.
+Foundation development has started. [Core specification](docs/core-specification.md) · [Playground source](playground/index.html). Initial runtime, synthetic benchmark runner and unit tests are committed. Run `npm test` locally; serve the repository with `npm run serve` and open `/playground/`. [Open CUPE Lab](https://babachuran.github.io/CUPE/playground/). Initial Android smoke test succeeded. Resource-profile dashboard, synthetic worker tasks, JSON export and offline shell caching are committed but not yet validated on-device. See the Alpha 4 release notes for measured experimental scanner results and outstanding validation gates. No production integration yet.
 [Open CUPE Image Lab](https://babachuran.github.io/CUPE/image-lab/)
 
 ## License and branding
