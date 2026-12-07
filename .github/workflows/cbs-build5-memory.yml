@@ -1,0 +1,51 @@
+name: CBS Build 5 browser RAM
+on:
+  push:
+    branches: [dev-cbs-build5-physical-memory]
+    paths:
+      - '.github/workflows/cbs-build5-memory.yml'
+      - 'benchmarks/competitive/build5-cloud-memory.mjs'
+      - 'benchmarks/competitive/build5-memory*'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  memory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify frozen pipelines
+        run: |
+          test "$(git hash-object src/image/sauvola.js)" = cd243092f95c59c65e2abba01eaff81159f10582
+          test "$(git hash-object src/image/png.js)" = 4d0ca9778e6b64d1b2e5bcebf23eb5655307342c
+          test "$(git hash-object src/core/runtime.js)" = 0973fe828f744b936d7a21602b71df8d32ea92f0
+          test "$(git hash-object benchmarks/competitive/build5-block-sauvola.js)" = 0bd6d872a0bd07f088f5c807bd931500f05a0b30
+          test "$(git hash-object benchmarks/competitive/build5-block-png.js)" = 1034c36c556252754bb5600b0e41c46f8f07f36e
+          node --check benchmarks/competitive/build5-cloud-memory.mjs
+          node --check benchmarks/competitive/build5-memory-summary.mjs
+      - name: Eight fresh Chrome profiles, balanced paired order
+        run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 >/tmp/b5-memory-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for pair in 1 2 3 4; do
+            if [ "$pair" = 1 ] || [ "$pair" = 4 ]; then
+              order="4a 5"
+            else
+              order="5 4a"
+            fi
+            for engine in $order; do
+              node benchmarks/competitive/build5-cloud-memory.mjs "$engine" "$pair"
+            done
+          done
+          node benchmarks/competitive/build5-memory-summary.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cbs-build5-browser-ram
+          path: build5-memory-results/
+          if-no-files-found: warn
