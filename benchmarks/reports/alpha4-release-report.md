@@ -77,6 +77,23 @@ At 12.53 MP: 4A+PNG 12,598,293 B; 4E 116,757 B; Build 5/Y16 113,685 B; P32 117,6
 
 Earlier Build 5 versus 4A isolated Linux Chrome: 8 fresh profiles, 4 pairs, 24 measured operations/session, nominal 100 ms sampling. Median absolute peak PSS 544.29 vs 529.70 MiB; median increment above idle 79.74 vs 64.97 MiB (18.52% reduction). Four pairs favored Build 5; these are not Alpha 4 or Android measurements. [Physical memory report](build5-browser-ram-2026-12-07.md).
 
+### Post-release Android physical memory and sustained workload
+
+![Measured Android PSS by phase](assets/alpha4/android-physical-pss.svg)
+
+| Metric | 4A | P32 |
+|---|---:|---:|
+| Idle median PSS (MiB) | 335.44 | 395.13 |
+| Active median PSS (MiB) | 355.85 | 358.32 |
+| Sampled active maximum PSS (MiB) | 366.05 | 371.04 |
+| Cooldown median PSS (MiB) | 334.57 | 283.46 |
+| Warm median pipeline time (ms) | 420.90 | 256.50 |
+| 100-operation workload duration (s) | 44.240 | 26.169 |
+
+![100-operation workload durations](assets/alpha4/android-ram-workload.svg)
+
+Both engines completed 100 operations on the same synthetic input; the final decoded hashes matched. P32 reduced workload time by 40.85%. These were separate fixed-order sessions, not paired randomized trials. PSS measurements do **not** establish a P32 physical RAM advantage: starting PSS differed by 59.69 MiB, with few samples and approximately four-second sampling windows. This is a preliminary physical memory study, not 2 GB device validation. [Full Android physical memory report](alpha4-android-physical-ram-2026-12-07.md).
+
 ## 7. Cloud speed, correctness and compatibility
 
 ![Linux Chrome same-session pipeline medians](assets/alpha4/cloud-latency.svg)
@@ -111,12 +128,14 @@ Existing Toolbox pdf-lib pinned asset accepted all eight single-page cases with 
 | Release CI / downloadable package | Passed and published |
 | Independent real-photo source hash and original attachment parity | Pending |
 | Diverse printed/handwritten, low-light and noisy real photos | Pending |
-| P32 physical Android RAM / 2 GB devices | Pending |
+| 100-operation sustained Android workload | Both engines completed; final decoded hashes match |
+| P32 physical Android RAM advantage | Preliminary measurement complete; inconclusive |
+| 2 GB devices | Pending |
 | Offline reload verification on phone | Pending |
 | Multi-page, camera-to-PDF, direct binary embedding | Pending |
 | Toolbox production integration | Not authorized / not performed |
 
-Next: direct 1-bit DeviceGray PDF embedding with existing library fallback; measure actual PDF sizes, rendering parity, page geometry, memory and multi-page behavior; then general PDF processing. No change to main, Toolbox, or existing tag. Retain exact scanning mode; optional cleanup must be separately selected.
+Next: direct 1-bit DeviceGray PDF embedding with existing library fallback; measure actual PDF sizes, rendering parity, page geometry, memory and multi-page behavior; then general PDF processing. No engine code changes to main or Toolbox; existing tag unchanged. Retain exact scanning mode; optional cleanup must be separately selected.
 
 ## 9. Research and report index
 
@@ -127,6 +146,7 @@ Next: direct 1-bit DeviceGray PDF embedding with existing library fallback; meas
 - [Build 5.1 research plan and standards links](build51-research-plan.md)
 - [Build 5.1 Android](build51-android-results-2026-12-07.md) / [cloud](build51-cloud-results-2026-12-07.md) / [PDF compatibility](build51-pdf-compat-results-2026-12-07.md)
 - [Alpha 4 real photo](alpha4-real-scan-android-2026-12-07.md)
+- [Alpha 4 Android physical RAM and sustained workload](alpha4-android-physical-ram-2026-12-07.md)
 - [Release notes](../../docs/releases/v0.2.0-alpha.4.md)
 
 ## 10. Provenance

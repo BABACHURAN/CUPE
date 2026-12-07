@@ -10,9 +10,25 @@ Lightweight, offline-first unified document and image processing engine optimize
 
 [Real-photo Scan Lab](https://raw.githack.com/BABACHURAN/CUPE/release-alpha4-scan-lab/scan-lab/index.html) · [Alpha 4 release notes](docs/releases/v0.2.0-alpha.4.md) · [Published prerelease](https://github.com/BABACHURAN/CUPE/releases/tag/v0.2.0-alpha.4) · [Benchmark graphs & complete evidence](benchmarks/reports/alpha4-release-report.md)
 
-The P32 binary scanner and Y16 compatibility candidate are available for evaluation. The proposed unified architecture below is not fully implemented. Production Toolbox and the default branch remain unchanged.
+The P32 binary scanner and Y16 compatibility candidate are available for evaluation. The proposed unified architecture below is not fully implemented. No production integration.
 
 Target: Android devices with 2–4 GB RAM. Parent: [Chirag's Toolbox](https://github.com/BABACHURAN/chirags-toolbox).
+
+## Alpha 4 benchmark highlights
+
+Tested on a 4 GiB browser-reported Android device. Results are specific to the tested 12.53 MP binary-scanning workloads, not general PDF processing.
+
+| Metric | 4A baseline | Alpha 4 P32 |
+|---|---:|---:|
+| Real-photo pipeline median (extended comparison) | 571.95 ms | 342.50 ms |
+| Synthetic workload, 100 operations | 44.240 s | 26.169 s |
+| Tracked pipeline allocation | 12.01 MiB | 114.92 KiB |
+| Real-photo output PNG | 283,460 B | 206,169 B |
+| Sampled active median browser PSS | 355.85 MiB | 358.32 MiB |
+
+Real-photo paired throughput improved 67.33% in the extended session; median latency fell 40.12%. The 99.07% tracked-allocation reduction is **not a physical RAM saving**. Preliminary Android PSS testing is inconclusive because idle browser memory differed and sampling was slow. Both sustained workloads completed, with matching final decoded hashes. No new runtime dependencies. Initial real-photo parity and synthetic single-page PDF embedding tests passed. Existing PDF embedding expands packed samples to RGB.
+
+[Full Android RAM report](benchmarks/reports/alpha4-android-physical-ram-2026-12-07.md)
 
 ## Architecture & workflow
 
