@@ -1,0 +1,2 @@
+import {runLab} from "../build51-runner.js";
+self.onmessage=async({data})=>{try{const report=await runLab({...data,onEvent:event=>self.postMessage({type:"progress",event})});self.postMessage({type:"done",report});}catch(e){self.postMessage({type:"error",message:String(e?.message??e)});}};
