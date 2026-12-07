@@ -16,14 +16,14 @@ jobs:
       - name: Package local assets and pinned PDF library
         run: |
           mkdir -p alpha5-mobile/benchmarks/packed-pdf alpha5-mobile/benchmarks/competitive
-          cp benchmarks/packed-pdf/{index.html,mobile-worker.js,writer.js,ram.html,ram-worker.js,sample-pss.py} alpha5-mobile/benchmarks/packed-pdf/
+          cp benchmarks/packed-pdf/{index.html,mobile-worker.js,writer.js,ram.html,ram-worker.js,sample-pss.py,validation.html,validation-worker.js,verify-packed.js} alpha5-mobile/benchmarks/packed-pdf/
           cp benchmarks/competitive/*.js alpha5-mobile/benchmarks/competitive/
           cp -r src alpha5-mobile/
           cp LICENSE alpha5-mobile/
           curl --fail --location --retry 3 --output alpha5-mobile/benchmarks/packed-pdf/toolbox-pdf-lib.js https://raw.githubusercontent.com/BABACHURAN/chirags-toolbox/5624c662bf3d7289bf19c4ed0b282301d2525ed2/assets/lib-3.js
           echo "0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f  alpha5-mobile/benchmarks/packed-pdf/toolbox-pdf-lib.js" | sha256sum --check
           git rev-parse HEAD > alpha5-mobile/REVISION.txt
-          printf '%s\n' 'Serve this folder using python -m http.server 8080. Open /benchmarks/packed-pdf/ via localhost or HTTPS. For USB/wireless ADB, use adb reverse tcp:8080 tcp:8080 and open http://localhost:8080/benchmarks/packed-pdf/ on the phone. No internet required after download.' > alpha5-mobile/README.txt
+          printf '%s\n' 'Serve this folder using python -m http.server 8080. Open /benchmarks/packed-pdf/ via localhost or HTTPS. For USB/wireless ADB, use adb reverse tcp:8080 tcp:8080 and open http://localhost:8080/benchmarks/packed-pdf/ on the phone. Validation: open /benchmarks/packed-pdf/validation.html. No internet required after download.' > alpha5-mobile/README.txt
       - uses: actions/upload-artifact@v4
         with:
           name: alpha5-mobile-pdf-lab
