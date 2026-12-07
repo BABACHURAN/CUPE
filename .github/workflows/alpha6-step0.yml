@@ -1,0 +1,68 @@
+name: Alpha 6 Step 0 large document baseline
+on:
+  push:
+    branches: [research-alpha6-unified-compression]
+    paths:
+      - '.github/workflows/alpha6-step0.yml'
+      - 'benchmarks/large-pdf/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        pages: [2, 500]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install Pillow==11.3.0
+          sudo apt-get update
+          sudo apt-get install -y qpdf poppler-utils
+      - name: Generate deterministic corpus and check valid inputs
+        run: |
+          python benchmarks/large-pdf/generate.py --pages ${{ matrix.pages }} --out /tmp/fixtures-alpha6
+          for kind in scan vector mixed bitonal; do
+            qpdf --check /tmp/fixtures-alpha6/$kind-${{ matrix.pages }}.pdf
+            test "$(pdfinfo /tmp/fixtures-alpha6/$kind-${{ matrix.pages }}.pdf | awk '/^Pages:/{print $2}')" = "${{ matrix.pages }}"
+          done
+      - name: Prepare pinned baseline and browser
+        run: |
+          python benchmarks/large-pdf/prepare.py --out /tmp/step0-lab | tee /tmp/step0-assets.txt
+          cd benchmarks/large-pdf
+          base=https://raw.githubusercontent.com/BABACHURAN/chirags-toolbox/5624c662bf3d7289bf19c4ed0b282301d2525ed2
+          curl -fsSL "$base/package.json" -o package.json
+          curl -fsSL "$base/package-lock.json" -o package-lock.json
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Run existing Toolbox core path in Chromium
+        run: |
+          python /tmp/step0-lab/serve.py --dir /tmp/step0-lab --events /tmp/step0-events.jsonl > /tmp/step0-server.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          node benchmarks/large-pdf/desktop.mjs http://127.0.0.1:8080/ /tmp/fixtures-alpha6 /tmp/desktop-step0.json
+      - name: Preserve raw evidence (no generated PDFs)
+        if: always()
+        run: |
+          mkdir -p /tmp/evidence
+          cp /tmp/fixtures-alpha6/manifest.json /tmp/evidence/ 2>/dev/null || true
+          for f in /tmp/desktop-step0.json /tmp/step0-assets.txt /tmp/step0-events.jsonl /tmp/step0-server.log; do
+            test ! -f "$f" || cp "$f" /tmp/evidence/
+          done
+          cd /tmp/evidence
+          sha256sum * > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpha6-step0-${{ matrix.pages }}-pages
+          path: /tmp/evidence/
