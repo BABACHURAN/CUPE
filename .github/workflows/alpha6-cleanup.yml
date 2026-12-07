@@ -1,0 +1,90 @@
+name: Alpha 6 page cleanup controlled diagnostic
+on:
+  push:
+    branches: [research-alpha6-unified-compression]
+    paths: ['.github/workflows/alpha6-cleanup.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paired:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install Pillow==11.3.0
+          sudo apt-get update
+          sudo apt-get install -y qpdf poppler-utils
+          python benchmarks/large-pdf/generate.py --kind scan --pages 2 --out /tmp/warmup
+          python benchmarks/large-pdf/generate.py --kind scan --pages 100 --out /tmp/fixtures-alpha6
+          qpdf --check /tmp/fixtures-alpha6/scan-100.pdf
+          python benchmarks/large-pdf/prepare.py --out /tmp/step0-lab | tee /tmp/step0-assets.txt
+          cd benchmarks/large-pdf
+          base=https://raw.githubusercontent.com/BABACHURAN/chirags-toolbox/5624c662bf3d7289bf19c4ed0b282301d2525ed2
+          curl -fsSL "$base/package.json" -o package.json
+          curl -fsSL "$base/package-lock.json" -o package-lock.json
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Paired diagnostic and independent output validation
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/evidence /tmp/outputs
+          python /tmp/step0-lab/serve.py --dir /tmp/step0-lab --events /tmp/step0-events.jsonl > /tmp/step0-server.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          run() {
+            local label="$1" variant="$2" corpus="$3"
+            node benchmarks/large-pdf/desktop.mjs http://127.0.0.1:8080/ "$corpus" "/tmp/evidence/$label.json" scan "$variant" "/tmp/outputs/$label"
+            python -c 'import json,sys; r=json.load(open(sys.argv[1]))["results"][0]; assert r["status"]=="complete",r["errors"]; assert r["variant"]!="page-cleanup" or (len(r["report"]["cleanupResults"])==r["pages"] and all(x["result"] is True for x in r["report"]["cleanupResults"]))' "/tmp/evidence/$label.json"
+            qpdf --check "/tmp/outputs/$label/scan.pdf"
+            test "$(pdfinfo "/tmp/outputs/$label/scan.pdf" | awk '/^Pages:/{print $2}')" = "$(python -c 'import json,sys;print(json.load(open(sys.argv[1]))["results"][0]["pages"])' "/tmp/evidence/$label.json")"
+            pdfimages -j "/tmp/outputs/$label/scan.pdf" "/tmp/outputs/$label/image"
+            (cd "/tmp/outputs/$label"; sha256sum image-*) > "/tmp/evidence/$label-images.sha256"
+          }
+          run warmup-a baseline /tmp/warmup
+          run warmup-b page-cleanup /tmp/warmup
+          cmp /tmp/evidence/warmup-a-images.sha256 /tmp/evidence/warmup-b-images.sha256
+          for round in 1 2; do
+            if [ "$round" = 1 ]; then
+              run "r$round-a" baseline /tmp/fixtures-alpha6
+              run "r$round-b" page-cleanup /tmp/fixtures-alpha6
+            else
+              run "r$round-b" page-cleanup /tmp/fixtures-alpha6
+              run "r$round-a" baseline /tmp/fixtures-alpha6
+            fi
+            cmp "/tmp/evidence/r$round-a-images.sha256" "/tmp/evidence/r$round-b-images.sha256"
+            echo "IMAGE_PAYLOAD_PARITY round $round PASS"
+          done
+          python - <<'PY'
+          import json,statistics,pathlib
+          rows=[]
+          for p in sorted(pathlib.Path('/tmp/evidence').glob('r*-*.json')):
+              r=json.loads(p.read_text())['results'][0]
+              rows.append(dict(run=p.stem,variant=r['variant'],ms=r['wallMs'],pssKiB=r['sampledPeakPssKiB'],bytes=r['report']['outputBytes'],cleanupCount=len(r['report']['cleanupResults'])))
+          summary={v:{'medianMs':statistics.median(x['ms'] for x in rows if x['variant']==v),'medianPssKiB':statistics.median(x['pssKiB'] for x in rows if x['variant']==v)} for v in ['baseline','page-cleanup']}
+          print('CLEANUP_SUMMARY '+json.dumps(dict(rows=rows,summary=summary)))
+          pathlib.Path('/tmp/evidence/summary.json').write_text(json.dumps(dict(rows=rows,summary=summary),indent=2))
+          PY
+      - name: Archive raw evidence even on failure
+        if: always()
+        run: |
+          mkdir -p /tmp/evidence
+          cp /tmp/fixtures-alpha6/manifest.json /tmp/evidence/ 2>/dev/null || true
+          for f in /tmp/step0-assets.txt /tmp/step0-events.jsonl /tmp/step0-server.log; do
+            test ! -f "$f" || cp "$f" /tmp/evidence/
+          done
+          cd /tmp/evidence
+          sha256sum * > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpha6-page-cleanup-paired
+          path: /tmp/evidence/
