@@ -23,3 +23,15 @@ All six measured comparisons and two warmup comparisons passed: 75,202,560 measu
 P32 passes initial real-photo speed and parity validation for this single apparent source on this phone. Alpha 4 remains experimental. Test varied photos (low light, printed text, low-contrast pen) and physical Android RAM before promotion. Preserve existing threshold math for exact mode; optional cleanup/cropping must be separate and explicitly selected. Next engine milestone is direct packed binary PDF embedding, rather than more scanner micro-optimization. Production and published tag unchanged. User photos and raw reports are not uploaded to repository.
 
 [Published prerelease](https://github.com/BABACHURAN/CUPE/releases/tag/v0.2.0-alpha.4) · [Release CI](https://github.com/BABACHURAN/CUPE/actions/runs/47740278431).
+
+## Graphs and reproducibility
+
+![Real document pipeline medians](assets/alpha4/real-scan-latency.svg)
+
+![Six individual speedup pairs](assets/alpha4/real-scan-rounds.svg)
+
+![PNG output size comparison](assets/alpha4/png-reduction.svg)
+
+[Measured and warmup rounds CSV](alpha4-real-scan-rounds.csv). Reinspection confirms that both received attachments are WebP RGB, despite their .png filenames. Their bytes match, SHA-256 a546b80d448ea73b9efd8ea6294ee0b6191cf86be457878c792b66dfa0941c91. No original output files or photo published.
+
+[Consolidated release evidence](alpha4-release-report.md).

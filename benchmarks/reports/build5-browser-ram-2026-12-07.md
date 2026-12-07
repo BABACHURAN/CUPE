@@ -33,3 +33,9 @@ Median paired savings: active PSS 5.88 MiB, sampled absolute peak PSS 14.59 MiB,
 ## Interpretation
 
 Build 5 reduces real sampled Linux browser PSS consistently, but not by 99.10%; that number is explicit tracked allocation reduction only. Whole-browser sampled peak falls about 2.68%, while baseline-adjusted peak increase falls about 18.52% comparing medians. Four pairs are preliminary, not a significance claim. RSS double counts shared pages; use PSS primarily. Idle sampling misses some processes, measured coverage complete; samples take around 55–59 ms, so snapshots are sequential and short peaks may be missed. Android and 2 GB devices require independent validation. No production changes.
+
+## Graph
+
+![Sampled peak increase above idle: earlier Build 5 only](assets/alpha4/prior-build5-physical-ram.svg)
+
+[Consolidated release evidence](alpha4-release-report.md).

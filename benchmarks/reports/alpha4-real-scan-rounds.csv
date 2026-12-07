@@ -1,0 +1,12 @@
+session,phase,round,first_engine,4a_ms,p32_ms,y16_ms,compared_pixels,mismatched_pixels
+1,warmup,0,4A,689.5,357.9,,12533760,0
+1,measured,1,P32,572.1,341.3,,12533760,0
+1,measured,2,4A,567,348.7,,12533760,0
+2,warmup,0,Y16,,,620.2,,
+2,measured,1,Y16,,,528.2,,
+2,measured,2,Y16,,,515.3,,
+3,warmup,0,4A,577.4,420.8,,12533760,0
+3,measured,1,P32,563.6,338.3,,12533760,0
+3,measured,2,4A,590.1,342,,12533760,0
+3,measured,3,P32,580.3,345.3,,12533760,0
+3,measured,4,4A,558.2,343,,12533760,0

@@ -14,3 +14,9 @@ All eight single-page cases passed embedded stream decoding, dimensions, page ge
 ## Next experiment
 
 Evaluate a constrained binary-scan PDF writer/adapter that preserves 1-bit DeviceGray image data (FlateDecode with correctly specified PNG predictor or re-encoded packed scanlines), using the same exact pixel contract and page geometry. Preserve existing pdf-lib fallback for unsupported inputs. Validate independently with PDF parsers/renderers, odd-width padding, polarity, multi-page documents and cancellation/memory behavior. Measure final PDF size and actual browser memory. This is a proposal, not an implemented PDF engine or general-purpose PDF compression solution. No change to Toolbox or CUPE main.
+
+## Graph
+
+![Existing PDF library encoded sizes](assets/alpha4/pdf-compatibility.svg)
+
+[Consolidated release evidence](alpha4-release-report.md).

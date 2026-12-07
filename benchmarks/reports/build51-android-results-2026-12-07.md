@@ -50,3 +50,17 @@ P32 leading binary-scanner candidate, Y16 leading 8-bit compatibility candidate 
 - cupe-build51-performance-document-3072x4080-1796611756926.json: 8cc60f3de70812df7457bb3490ac092380feca9b1568cccb004ea10cd4e2bd33
 - cupe-build51-performance-document-1500x2000-1796611802117.json: 0ea98c441aad9bc614829ccd81f7a73a2eb9a61ad3085ad194d8d365bde92636
 Raw reports remain in chat, not archived in repository.
+
+## Graphs
+
+![Android pipeline timing](assets/alpha4/android-large-pipeline.svg)
+
+![Paired throughput gain](assets/alpha4/android-throughput.svg)
+
+![Scheduler wait](assets/alpha4/scheduler-wait.svg)
+
+![PNG size reduction](assets/alpha4/png-reduction.svg)
+
+![Tracked allocation comparison](assets/alpha4/tracked-allocation.svg)
+
+[Consolidated release evidence](alpha4-release-report.md).
