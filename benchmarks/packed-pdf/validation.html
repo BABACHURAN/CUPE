@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CUPE Alpha 5 Validation Lab</title><style>
+:root{color-scheme:dark;font-family:system-ui;background:#101827;color:#f8fafc}body{max-width:680px;margin:auto;padding:18px}label{display:block;margin-top:12px}button,select,input{font:inherit;min-height:44px;padding:8px;background:#1e293b;color:inherit;border:1px solid #64748b;border-radius:8px;box-sizing:border-box}select,input{width:100%}button{margin:12px 3px}button:disabled{opacity:.45}progress{width:100%}pre{white-space:pre-wrap;overflow-wrap:anywhere}p{color:#cbd5e1}:focus-visible{outline:2px solid #93c5fd}
+</style></head><body><h1>CUPE™ Alpha 5 Validation Lab</h1><p>Frozen Build 1. Real photos or distinct synthetic pages. PDF is fully materialized and all packed image samples checked. Images stay on-device.</p>
+<label for="mode">Test mode</label><select id="mode"><option value="photo">Real photographs</option><option value="stress">Multipage stress test</option></select>
+<section id="photo"><label for="files">Choose local JPEG, PNG or WebP images in page order</label><input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple><pre id="order"></pre></section>
+<section id="stress" hidden><label for="size">Resolution per page</label><select id="size"><option>1003x129</option><option>1500x2000</option><option>3072x4080</option></select><label for="count">Page count</label><select id="count"><option>10</option><option>30</option><option>50</option><option>100</option></select></section>
+<label for="dpi">PDF DPI</label><select id="dpi"><option>300</option><option>200</option><option>150</option></select>
+<button id="run">Run validation</button><button id="cancel" disabled>Cancel</button><button id="pdf" disabled>Download PDF</button><button id="json" disabled>Export JSON</button>
+<progress id="progress" max="1" value="0" aria-label="Validation progress"></progress><p id="status" role="status">Ready</p><pre id="result"></pre>
+<p>Start with one real photo or 10 small pages. No resizing. 160 MiB estimated decode budget per image, 128 MiB compressed input limit, 100 pages maximum. Browser overhead is not bounded by these estimates. Keep screen on; cancel terminates the worker.</p>
+<script type="module">
+const $=id=>document.getElementById(id),ids=['mode','files','size','count','dpi','run'];let worker=null,output=null,report=null;
+function mode(){$('photo').hidden=$('mode').value!=='photo';$('stress').hidden=$('mode').value!=='stress';}
+$('mode').onchange=mode;mode();
+$('files').onchange=()=>{$('order').textContent=Array.from($('files').files,(f,i)=>(i+1)+'. '+f.name).join('\n');};
+function busy(v){for(const id of ids)$(id).disabled=v;$('cancel').disabled=!v;$('pdf').disabled=v||!output;$('json').disabled=v||!report;}
+function stop(){worker?.terminate();worker=null;busy(false);}
+$('run').onclick=()=>{output=null;report=null;$('result').textContent='';$('progress').value=0;busy(true);try{const w=new Worker(new URL('./validation-worker.js',import.meta.url),{type:'module'});worker=w;
+const fail=m=>{$('status').textContent=m;stop();};w.onerror=e=>fail(e.message||'Worker failed');w.onmessageerror=()=>fail('Worker message failed');
+w.onmessage=({data:d})=>{if(worker!==w)return;if(d.error)fail(d.error);else if(d.report){report=d.report;output=d.pdf;$('progress').value=1;$('status').textContent='Complete: exact packed sample parity';$('result').textContent=JSON.stringify({pages:report.parity.pageCount,pixels:report.parity.pixels,mismatches:report.parity.mismatches,pdfBytes:report.pdfBytes,pdfMaterializedMs:report.pdfMaterializedMs,scanAndPrepareMs:report.scanAndPrepareMs},null,2);stop();}else{$('status').textContent=d.status;$('progress').value=d.progress;}};
+w.postMessage({mode:$('mode').value,files:Array.from($('files').files),size:$('size').value,count:+$('count').value,dpi:+$('dpi').value});
+}catch(e){$('status').textContent=String(e);stop();}};
+$('cancel').onclick=()=>{stop();$('status').textContent='Cancelled';};
+function save(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);}
+$('pdf').onclick=()=>{if(output)save(output,'cupe-alpha5-validation-'+Date.now()+'.pdf');};
+$('json').onclick=()=>{if(report)save(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),'cupe-alpha5-validation-'+Date.now()+'.json');};busy(false);
+</script></body></html>
