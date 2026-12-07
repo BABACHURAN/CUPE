@@ -5,7 +5,7 @@ BASE=f'https://raw.githubusercontent.com/BABACHURAN/chirags-toolbox/{PIN}/'
 def blobsha(b):return hashlib.sha1(f'blob {len(b)}\0'.encode()+b).hexdigest()
 p=argparse.ArgumentParser();p.add_argument('--out',default='step0-lab');a=p.parse_args();out=pathlib.Path(a.out);out.mkdir(parents=True,exist_ok=True)
 here=pathlib.Path(__file__).parent
-for name,expected in [('lib-3.js','edb12c72cdaa11b608eb5967cf1531892b7f3b31'),('lib-6.mjs',None),('lib-7.mjs',None),('tool-pdf-tools.js','b3e39d8ddbf72d6191faf0713b0f66891cabf56e')]:
+for name,expected in [('lib-3.js','edb12c72cdaa11b608eb5967cf1531892b7f3b31'),('lib-6.mjs','58e7bd3b0cf792ac2c42a46ed4ee2a88076cddbf'),('lib-7.mjs','57c75fb49e9045a8313ecd782a8042e2bf903aca'),('tool-pdf-tools.js','b3e39d8ddbf72d6191faf0713b0f66891cabf56e')]:
     data=urllib.request.urlopen(BASE+'assets/'+name,timeout=60).read()
     if expected and blobsha(data)!=expected:raise RuntimeError('Git blob mismatch '+name)
     print(name,hashlib.sha256(data).hexdigest(),flush=True)
