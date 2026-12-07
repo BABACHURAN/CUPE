@@ -1,0 +1,56 @@
+name: Alpha 5 multipage stress correctness
+on:
+  push:
+    branches: [research-alpha5-packed-pdf]
+    paths:
+      - 'benchmarks/packed-pdf/**'
+      - '.github/workflows/alpha5-stress.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify frozen writer and scanner
+        run: |
+          test "$(git hash-object benchmarks/packed-pdf/writer.js)" = 95af4071fe20476793c98502c331402a3b6aa578
+          test "$(git hash-object benchmarks/competitive/build51-sauvola.js)" = 7c4987afe7ba0e9454d53909d476151821826112
+          test "$(git hash-object benchmarks/competitive/build51-png.js)" = 01875c77ba3881f4c8e70e33ad56bf1eb714f448
+      - name: Fetch frozen PDF parser
+        run: |
+          curl --fail --location --retry 3 --output /tmp/toolbox-pdf-lib.cjs https://raw.githubusercontent.com/BABACHURAN/chirags-toolbox/5624c662bf3d7289bf19c4ed0b282301d2525ed2/assets/lib-3.js
+          echo "0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f  /tmp/toolbox-pdf-lib.cjs" | sha256sum --check
+      - run: |
+          node --check benchmarks/packed-pdf/validation-worker.js
+          node --check benchmarks/packed-pdf/verify-packed.js
+          node benchmarks/packed-pdf/stress-ci.mjs /tmp/toolbox-pdf-lib.cjs
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils python3-pil
+      - name: Independent Poppler extraction of all pages
+        run: |
+          for count in 10 30 50 100; do
+            mkdir -p "/tmp/alpha5-stress-$count"
+            pdfinfo "/tmp/cupe-stress-$count.pdf" | grep -E '^Pages:'
+            pdfimages -png "/tmp/cupe-stress-$count.pdf" "/tmp/alpha5-stress-$count/page"
+          done
+          /usr/bin/python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          for count in (10,30,50,100):
+              files = sorted(Path(f'/tmp/alpha5-stress-{count}').glob('page-*.png'))
+              assert len(files) == count
+              total = 0
+              for i, f in enumerate(files):
+                  w,h=257+i,129+i%7
+                  im=Image.open(f).convert('L')
+                  assert im.size == (w,h)
+                  expected=bytes(255 if (x+3*y+i)%7<3 else 0 for y in range(h) for x in range(w))
+                  assert im.tobytes() == expected, (count,i)
+                  total += w*h
+              print(count, 'pages', total, 'pixels; zero mismatches')
+          PY
