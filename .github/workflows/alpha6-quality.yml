@@ -1,0 +1,80 @@
+name: Alpha 6 source referenced quality gates
+on:
+  push:
+    branches: [research-alpha6-unified-compression]
+    paths: ['.github/workflows/alpha6-quality.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare quality fixtures and external validators
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/evidence /tmp/outputs
+          python -m pip install Pillow==11.3.0 pypdfium2==4.30.0 numpy==2.2.6 scikit-image==0.25.2
+          sudo apt-get update
+          sudo apt-get install -y qpdf poppler-utils mupdf-tools
+          python -m pip freeze > /tmp/evidence/python-versions.txt
+          dpkg-query -W qpdf poppler-utils mupdf-tools > /tmp/evidence/system-versions.txt
+          python benchmarks/pdf-quality/fixtures.py /tmp/quality-fixtures
+          cp /tmp/quality-fixtures/manifest.json /tmp/evidence/manifest.json
+          python benchmarks/pdf-quality/prepare.py --out /tmp/quality-lab | tee /tmp/evidence/assets.txt
+          cd benchmarks/large-pdf
+          base=https://raw.githubusercontent.com/BABACHURAN/chirags-toolbox/5624c662bf3d7289bf19c4ed0b282301d2525ed2
+          curl -fsSL "$base/package.json" -o package.json
+          curl -fsSL "$base/package-lock.json" -o package-lock.json
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Quality-only tests (no speed claims)
+        run: |
+          set -euo pipefail
+          python /tmp/quality-lab/serve.py --dir /tmp/quality-lab --events /tmp/events.jsonl >/tmp/server.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/ >/dev/null
+          assess() {
+            python benchmarks/pdf-quality/assess.py "$@"
+          }
+          # Positive control: exact source against itself. No compression claim.
+          assess /tmp/quality-fixtures/scan-detail.pdf /tmp/quality-fixtures/scan-detail.pdf --profile lossless --detail --out /tmp/evidence/lossless-control.json
+          python -c 'import json; assert json.load(open("/tmp/evidence/lossless-control.json"))["passed"]'
+          for profile in high balanced maximum; do
+            node benchmarks/large-pdf/desktop.mjs "http://127.0.0.1:8080/?quality=$profile" /tmp/quality-fixtures "/tmp/evidence/run-$profile.json" scan page-cleanup "/tmp/outputs/$profile"
+            python -c 'import json,sys; r=json.load(open(sys.argv[1]))["results"][0]; assert r["status"]=="complete"; assert r["report"]["qualityProfile"]==sys.argv[2]' "/tmp/evidence/run-$profile.json" "$profile"
+            assess /tmp/quality-fixtures/scan-detail.pdf "/tmp/outputs/$profile/scan.pdf" --profile "$profile" --detail --out "/tmp/evidence/quality-$profile.json"
+          done
+          # Negative control: whole-page rasterization destroys searchable text.
+          node benchmarks/large-pdf/desktop.mjs "http://127.0.0.1:8080/?quality=high" /tmp/quality-fixtures /tmp/evidence/run-mixed.json mixed page-cleanup /tmp/outputs/mixed
+          assess /tmp/quality-fixtures/mixed-2.pdf /tmp/outputs/mixed/mixed.pdf --profile high --out /tmp/evidence/quality-mixed.json
+          python -c 'import json; r=json.load(open("/tmp/evidence/quality-mixed.json")); assert not r["passed"] and not r["textMatches"], r'
+          python - <<'PY'
+          import json,pathlib
+          d=pathlib.Path('/tmp/evidence')
+          rows=[{k:r[k] for k in ('profile','sourceBytes','candidateBytes','passed','textMatches','disposition','failures')} for r in [json.loads(p.read_text()) for p in sorted(d.glob('quality-*.json'))]]
+          print('QUALITY_SUMMARY '+json.dumps(rows))
+          (d/'summary.json').write_text(json.dumps(rows,indent=2))
+          PY
+      - name: Archive evidence
+        if: always()
+        run: |
+          mkdir -p /tmp/evidence
+          for f in /tmp/events.jsonl /tmp/server.log; do test ! -f "$f" || cp "$f" /tmp/evidence/; done
+          cd /tmp/evidence
+          sha256sum * > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpha6-source-quality
+          path: /tmp/evidence/
