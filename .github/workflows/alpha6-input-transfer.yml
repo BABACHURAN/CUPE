@@ -1,0 +1,98 @@
+name: Alpha 6 input transfer and early teardown diagnostic
+on:
+  push:
+    branches: [research-alpha6-unified-compression]
+    paths: ['.github/workflows/alpha6-input-transfer.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare pinned diagnostic and external validators
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/evidence /tmp/outputs
+          python -m pip install Pillow==11.3.0 pypdfium2==4.30.0
+          sudo apt-get update
+          sudo apt-get install -y qpdf poppler-utils mupdf-tools
+          dpkg-query -W qpdf poppler-utils mupdf-tools > /tmp/evidence/validator-versions.txt
+          python -m pip show pypdfium2 Pillow >> /tmp/evidence/validator-versions.txt
+          python benchmarks/pdf-optimization/prepare.py --out /tmp/optimized-lab | tee /tmp/evidence/assets.txt
+          cd benchmarks/large-pdf
+          base=https://raw.githubusercontent.com/BABACHURAN/chirags-toolbox/5624c662bf3d7289bf19c4ed0b282301d2525ed2
+          curl -fsSL "$base/package.json" -o package.json
+          curl -fsSL "$base/package-lock.json" -o package-lock.json
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Validate 2-page smoke, then measure 100 and 500 pages
+        run: |
+          set -euo pipefail
+          python /tmp/optimized-lab/serve.py --dir /tmp/optimized-lab --events /tmp/events.jsonl > /tmp/server.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/ >/dev/null
+          run() {
+            local pages="$1" variant="$2" corpus="/tmp/fixture-$1" label="$2-$1"
+            node benchmarks/large-pdf/desktop.mjs http://127.0.0.1:8080/ "$corpus" "/tmp/evidence/$label.json" scan "$variant" "/tmp/outputs/$label"
+            python -c 'import json,sys; r=json.load(open(sys.argv[1]))["results"][0]; p=r["report"]; assert r["status"]=="complete",r["errors"]; assert len(p["cleanupResults"])==r["pages"] and all(x["result"] is True for x in p["cleanupResults"]); assert p["outputBytes"]<=r["bytes"]; assert r["variant"]=="page-cleanup" or p["inputBytesAfterLoad"]==0, "Input was not transferred"; assert r["pages"]==2 or r["sampledPeakPssKiB"] is not None' "/tmp/evidence/$label.json"
+            qpdf --check "/tmp/outputs/$label/scan.pdf"
+            test "$(pdfinfo "/tmp/outputs/$label/scan.pdf" | awk '/^Pages:/{print $2}')" = "$pages"
+          }
+          verify() {
+            local pages="$1" variant="$2" label="$2-$1"
+            if [ "$variant" = page-cleanup ]; then
+              python benchmarks/pdf-optimization/verify.py "/tmp/outputs/$label/scan.pdf" --pages "$pages" --out "/tmp/evidence/$label-rasters.json"
+            else
+              python benchmarks/pdf-optimization/verify.py "/tmp/outputs/$label/scan.pdf" --pages "$pages" --out "/tmp/evidence/$label-rasters.json" --reference "/tmp/evidence/page-cleanup-$pages-rasters.json"
+            fi
+          }
+          for pages in 2 100 500; do
+            python benchmarks/large-pdf/generate.py --kind scan --pages "$pages" --out "/tmp/fixture-$pages"
+            cp "/tmp/fixture-$pages/manifest.json" "/tmp/evidence/fixture-$pages-manifest.json"
+            qpdf --check "/tmp/fixture-$pages/scan-$pages.pdf"
+            if [ "$pages" = 500 ]; then
+              order="cleanup-transfer-early-destroy cleanup-transfer page-cleanup"
+            else
+              order="page-cleanup cleanup-transfer cleanup-transfer-early-destroy"
+            fi
+            for variant in $order; do run "$pages" "$variant"; done
+            for variant in page-cleanup cleanup-transfer cleanup-transfer-early-destroy; do verify "$pages" "$variant"; done
+            echo "OPTIMIZATION_GATE_PASS $pages"
+          done
+          python - <<'PY'
+          import pathlib,json
+          d=pathlib.Path('/tmp/evidence')
+          rows=[]
+          for pages in (100,500):
+              for v in ('page-cleanup','cleanup-transfer','cleanup-transfer-early-destroy'):
+                  r=json.loads((d/f'{v}-{pages}.json').read_text())['results'][0]
+                  rows.append(dict(pages=pages,variant=v,ms=r['wallMs'],pssKiB=r['sampledPeakPssKiB'],outputBytes=r['report']['outputBytes'],inputBytesAfterLoad=r['report'].get('inputBytesAfterLoad')))
+          summary={'method':'One session per arm and size, same runner, reverse variant order for 500 pages; smoke excluded; sampled PSS; exact two-renderer parity relative to cleanup reference','rows':rows}
+          (d/'summary.json').write_text(json.dumps(summary,indent=2))
+          print('INPUT_OPTIMIZATION_SUMMARY '+json.dumps(summary))
+          PY
+      - name: Archive raw evidence
+        if: always()
+        run: |
+          mkdir -p /tmp/evidence
+          for f in /tmp/events.jsonl /tmp/server.log; do
+            test ! -f "$f" || cp "$f" /tmp/evidence/
+          done
+          cd /tmp/evidence
+          sha256sum * > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpha6-input-optimization
+          path: /tmp/evidence/
