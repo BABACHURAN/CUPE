@@ -1,3 +1,7 @@
+**[Open CUPE Research Labs](https://babachuran.github.io/CUPE/labs/)** · [Alpha 6 Phone Compression Lab](https://babachuran.github.io/CUPE/labs/alpha6-v1/benchmarks/phone-compression/)
+
+Versioned research labs are separate from the stable engine and production Toolbox.
+
 <p align="center">
   <img src="docs/assets/cupe-banner.svg" alt="CUPE™ — Chirag's Unified Processing Engine" width="900">
 </p>
@@ -12,7 +16,7 @@ Lightweight, offline-first unified document and image processing engine optimize
 
 **Previous prerelease: Alpha 4 — binary scanner**
 
-[Try Alpha 4 Scan Lab](https://raw.githack.com/BABACHURAN/CUPE/v0.2.0-alpha.4/scan-lab/index.html) · [Standalone ZIP](https://github.com/BABACHURAN/CUPE/releases/download/v0.2.0-alpha.4/cupe-alpha4-scan-lab.zip) · [Alpha 4 release notes](docs/releases/v0.2.0-alpha.4.md) · [Published prerelease](https://github.com/BABACHURAN/CUPE/releases/tag/v0.2.0-alpha.4) · [Benchmark graphs & complete evidence](benchmarks/reports/alpha4-release-report.md)
+[Try Alpha 4 Scan Lab](https://babachuran.github.io/CUPE/scan-lab/) · [Standalone ZIP](https://github.com/BABACHURAN/CUPE/releases/download/v0.2.0-alpha.4/cupe-alpha4-scan-lab.zip) · [Alpha 4 release notes](docs/releases/v0.2.0-alpha.4.md) · [Published prerelease](https://github.com/BABACHURAN/CUPE/releases/tag/v0.2.0-alpha.4) · [Benchmark graphs & complete evidence](benchmarks/reports/alpha4-release-report.md)
 
 Alpha 4 scanner research is now integrated into `main` through [PR #4](https://github.com/BABACHURAN/CUPE/pull/4). The frozen release tag remains unchanged. P32 uses guarded rolling Sauvola thresholding, cooperative browser scheduling and bounded 1-bit PNG blocks; Y16 provides an 8-bit compatibility option. Both are experimental. The proposed unified architecture below is not fully implemented. No Toolbox production integration.
 
