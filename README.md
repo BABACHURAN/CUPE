@@ -6,11 +6,11 @@
 
 Lightweight, offline-first unified document and image processing engine optimized for low-end hardware, with modular architecture and benchmark-driven development.
 
-**v0.2.0-alpha.4 — Experimental binary scanner prerelease (release branch)**
+**Latest experimental release: [v0.2.0-alpha.4 — binary scanner](https://github.com/BABACHURAN/CUPE/releases/tag/v0.2.0-alpha.4)**
 
-[Real-photo Scan Lab](https://raw.githack.com/BABACHURAN/CUPE/release-alpha4-scan-lab/scan-lab/index.html) · [Alpha 4 release notes](docs/releases/v0.2.0-alpha.4.md) · [Published prerelease](https://github.com/BABACHURAN/CUPE/releases/tag/v0.2.0-alpha.4) · [Benchmark graphs & complete evidence](benchmarks/reports/alpha4-release-report.md)
+[Try Alpha 4 Scan Lab](https://raw.githack.com/BABACHURAN/CUPE/v0.2.0-alpha.4/scan-lab/index.html) · [Standalone ZIP](https://github.com/BABACHURAN/CUPE/releases/download/v0.2.0-alpha.4/cupe-alpha4-scan-lab.zip) · [Alpha 4 release notes](docs/releases/v0.2.0-alpha.4.md) · [Published prerelease](https://github.com/BABACHURAN/CUPE/releases/tag/v0.2.0-alpha.4) · [Benchmark graphs & complete evidence](benchmarks/reports/alpha4-release-report.md)
 
-The P32 binary scanner and Y16 compatibility candidate are available for evaluation. The proposed unified architecture below is not fully implemented. No production integration.
+Alpha 4 scanner research is now integrated into `main` through [PR #4](https://github.com/BABACHURAN/CUPE/pull/4). The frozen release tag remains unchanged. P32 uses guarded rolling Sauvola thresholding, cooperative browser scheduling and bounded 1-bit PNG blocks; Y16 provides an 8-bit compatibility option. Both are experimental. The proposed unified architecture below is not fully implemented. No Toolbox production integration.
 
 Target: Android devices with 2–4 GB RAM. Parent: [Chirag's Toolbox](https://github.com/BABACHURAN/chirags-toolbox).
 
@@ -28,7 +28,17 @@ Tested on a 4 GiB browser-reported Android device. Results are specific to the t
 
 Real-photo paired throughput improved 67.33% in the extended session; median latency fell 40.12%. The 99.07% tracked-allocation reduction is **not a physical RAM saving**. Preliminary Android PSS testing is inconclusive because idle browser memory differed and sampling was slow. Both sustained workloads completed, with matching final decoded hashes. No new runtime dependencies. Initial real-photo parity and synthetic single-page PDF embedding tests passed. Existing PDF embedding expands packed samples to RGB.
 
-[Full Android RAM report](benchmarks/reports/alpha4-android-physical-ram-2026-12-07.md)
+![Real-photo scanning pipeline latency](benchmarks/reports/assets/alpha4/real-scan-latency.svg)
+
+![Tracked pipeline allocation](benchmarks/reports/assets/alpha4/tracked-allocation.svg)
+
+All six real-photo paired comparisons passed exact decoded binary pixel checks. This does not imply lossless preservation of arbitrary color images. 2 GB device testing and wider real-photo validation remain outstanding.
+
+[Complete release evidence](benchmarks/reports/alpha4-release-report.md) · [Real-photo results](benchmarks/reports/alpha4-real-scan-android-2026-12-07.md) · [Android synthetic results](benchmarks/reports/build51-android-results-2026-12-07.md) · [Full Android RAM report](benchmarks/reports/alpha4-android-physical-ram-2026-12-07.md) · [Cloud results](benchmarks/reports/build51-cloud-results-2026-12-07.md) · [PDF compatibility](benchmarks/reports/build51-pdf-compat-results-2026-12-07.md) · [Release CI](https://github.com/BABACHURAN/CUPE/actions/runs/47740278431)
+
+## Current scope and next milestone
+
+Current scope: shared runtime, image preparation, binary scanning and PNG encoding. Next priority: direct packed binary PDF embedding, avoiding the existing PDF library's RGB expansion. General PDF compression, multipage validation and production integration remain future work.
 
 ## Architecture & workflow
 
