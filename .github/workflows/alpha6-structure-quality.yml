@@ -53,7 +53,7 @@ jobs:
           run() {
             local label="$1" folder="$2" profile="$3" detail="$4"
             local source candidate status
-            source=$(find "$folder" -maxdepth 1 -name '*.pdf' -print -quit)
+            source=$(python -c 'import json,sys,pathlib; d=pathlib.Path(sys.argv[1]); m=json.loads((d/"manifest.json").read_text()); names=[n for n,v in m["files"].items() if v["kind"]=="scan"]; assert len(names)==1; print(d/names[0])' "$folder")
             candidate="/tmp/outputs/$label/scan.pdf"
             cp "$folder/manifest.json" "/tmp/evidence/$label-manifest.json"
             qpdf --check "$source"
@@ -79,7 +79,7 @@ jobs:
             rm -rf "/tmp/outputs/$label"
           }
           if [ "$GROUP" = structure ]; then
-            python benchmarks/pdf-stress/structures.py /tmp/structure-fixtures
+            python benchmarks/pdf-stress/structures.py --out /tmp/structure-fixtures
             cp /tmp/structure-fixtures/preflight-manifest.json /tmp/evidence/
             # Verify external rejection of protected / truncated inputs.
             # No password cracking or damaged-input raster attempts.
