@@ -1,0 +1,15 @@
+# Alpha 6 ABP 500 MB experiment — 2026-12-07
+
+[CI run 47864779523](https://github.com/BABACHURAN/CUPE/actions/runs/47864779523), job 146788055317, commit fce5d55b21f999ceb0db683e3c5e5712271b81f3. Workflow success. Same hosted desktop runner, fresh browser per arm, 2-page smoke then 50-page canonical raw grayscale scan fixture. Single session per variant, large fixture order cooldown, zero, baseline. Sampled browser-process-tree PSS at approximately 2 s; not instantaneous memory peak.
+
+| Variant | Input bytes | Output bytes | Wall ms | Active peak PSS KiB | All-phase peak PSS KiB | Retained replacement bytes | Batches |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Direct lossless | 500102891 | 57551058 | 17424 | 287071 | 292298 | 57527218 | 0 |
+| ABP no cooldown | 500102891 | 57551058 | 17946 | 303954 | 303954 | 3463656 | 17 |
+| ABP 1000 ms cooldown | 500102891 | 57551058 | 34038 | 324336 | 324336 | 3463656 | 17 |
+
+All three passed full 50-page exact 100 DPI pixel parity against original in both PDFium and MuPDF, qpdf and structural validation; all 50 replacement images verified exact raw bytes by the engine. Two-page smoke also passed every variant, 20,004,333 -> 2,299,652 bytes. No active PSS sample for short smoke runs. No guard trips. OPFS release after output capture succeeded as required by workflow. All outputs same byte length; exact output byte identity not established here. Compression ratio favorable because source images are uncompressed and restricted canonical format. No claim about arbitrary PDFs.
+
+ABP reduces peak retained replacement payload counter by 93.98%; this is not a 93.98% process memory reduction. All-phase PSS 285.45 MiB direct, 296.83 MiB zero, 316.73 MiB cooldown. ABP zero 3.00% slower and 3.99% higher sampled PSS versus direct; one trial cannot establish statistical significance. Cooldown 89.67% slower and 6.71% higher sampled PSS versus zero. Sixteen waits explain approximately 16 seconds of difference. No evidence of benefit from mandatory cooldown. PSS samples for cooldown at page 3/15/30/45/48: 212555/245512/268560/317596/319396 KiB; zero page 3/30/48: 217250/296410/285455 KiB; direct page 3/32/44: 251170/264591/287071 KiB. Samples do not demonstrate complete memory reset or constant memory. Peak zero meets 300 MiB research target in this one desktop session; direct also meets it.
+
+Next: retain direct bounded path for eligible small workloads, ABP as experimental disk-backed route for larger output retention; do not promote ABP solely on payload counters. Test repeated randomized/alternating arms, vary batch sizes, add separate file-backed single-worker arm to distinguish OPFS from worker recycling, and larger output workloads. Default no fixed cooldown in next research comparison; optional pressure/thermal-driven pauses require real device evidence. Physical Android, crash recovery, quota failure, cancel mid-batch and cross-tab locking remain pending. Production and safe-mode admission limits unchanged.
