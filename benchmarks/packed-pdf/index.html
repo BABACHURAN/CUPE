@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CUPE Alpha 5 PDF Lab</title><style>
+:root{color-scheme:dark;font-family:system-ui;background:#101827;color:#f8fafc}body{max-width:680px;margin:auto;padding:18px}h1{font-size:1.5rem}label{display:block;margin:12px 0 4px}select,button{font:inherit;min-height:44px;background:#1e293b;color:inherit;border:1px solid #64748b;border-radius:8px;padding:8px}select,progress{width:100%;box-sizing:border-box}button{margin:12px 4px 12px 0}button:disabled{opacity:.45}#run{background:#1d4ed8}pre{white-space:pre-wrap;overflow-wrap:anywhere}p{color:#cbd5e1}:focus-visible{outline:2px solid #93c5fd}</style></head><body>
+<h1>CUPE™ Alpha 5 — PDF Lab</h1><p>Frozen Toolbox PDF library vs direct packed 1-bit embedding. Start with the smallest single-page workload. Keep the tab visible.</p>
+<label for="size">Resolution</label><select id="size"><option>1003x129</option><option>1500x2000</option><option>3072x4080</option></select>
+<label for="kind">Fixture</label><select id="kind"><option>shadowed</option><option>document</option><option>noise</option></select>
+<label for="count">Pages</label><select id="count"><option>1</option><option>3</option></select>
+<label for="runs">Measured paired rounds</label><select id="runs"><option>4</option><option>6</option></select>
+<label for="offset">Starting order</label><select id="offset"><option value="0">Baseline first</option><option value="1">Packed first</option></select>
+<button id="run">Run benchmark</button><button id="cancel" disabled>Cancel</button><button id="save" disabled>Export JSON</button>
+<progress id="progress" max="1" value="0" aria-label="Benchmark progress"></progress><p id="status" role="status">Ready</p><pre id="results"></pre>
+<p>Timing excludes scanner and parity verification. Exact comparison decodes both outputs and uses additional memory. This is not a physical RAM test. All assets must be served locally or over HTTPS; no CDN required in the packaged lab.</p>
+<script type="module">
+const $=id=>document.getElementById(id),ids=['size','kind','count','runs','offset','run'];let worker=null,report=null;
+function busy(v){for(const id of ids)$(id).disabled=v;$('cancel').disabled=!v;$('save').disabled=v||!report;}
+function stop(){worker?.terminate();worker=null;busy(false);}
+$('run').onclick=()=>{report=null;$('results').textContent='';$('progress').value=0;busy(true);try{
+ const w=new Worker(new URL('./mobile-worker.js',import.meta.url),{type:'module'});worker=w;
+ const fail=m=>{$('status').textContent=m;stop();};w.onerror=e=>fail(e.message||'Worker failed to load');w.onmessage=({data:d})=>{if(worker!==w)return;if(d.error)fail(d.error);else if(d.report){report=d.report;$('results').textContent=JSON.stringify(report.summary,null,2);$('status').textContent='Completed: exact pixel parity';$('progress').value=1;stop();}else{$('status').textContent=d.status;$('progress').value=d.progress;}};
+ w.postMessage({size:$('size').value,kind:$('kind').value,count:+$('count').value,runs:+$('runs').value,offset:+$('offset').value});
+ }catch(e){$('status').textContent=String(e);stop();}};
+$('cancel').onclick=()=>{stop();$('status').textContent='Cancelled';};
+$('save').onclick=()=>{if(!report)return;const u=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='cupe-alpha5-pdf-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
+</script></body></html>
