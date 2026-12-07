@@ -1,0 +1,42 @@
+name: CBS Build 3D cloud memory
+on:
+  push:
+    branches: [dev-cbs-build3d-diagnostics]
+    paths:
+      - '.github/workflows/cbs-build3d-cloud-memory.yml'
+      - 'benchmarks/competitive/build3d-cloud-memory.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  memory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify frozen engines
+        run: |
+          test "$(git hash-object benchmarks/competitive/alpha3-frozen-sauvola.js)" = c512c5d43892a06e51851b24bdb4cf94d772b08e
+          test "$(git hash-object benchmarks/competitive/build21-frozen-sauvola.js)" = 483197aab075424dea23d77de6bc23f953b88145
+          test "$(git hash-object benchmarks/competitive/build3-frozen-sauvola.js)" = d7a6d6a089abc9eec1d6f4a83caf14e186075bd3
+          node --check benchmarks/competitive/build3d-cloud-memory.mjs
+      - name: Fresh browser sessions, forward and reverse order
+        run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 > /tmp/cbs-memory-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for engine in alpha3 build21 build3; do
+            node benchmarks/competitive/build3d-cloud-memory.mjs "$engine" 1
+          done
+          for engine in build3 build21 alpha3; do
+            node benchmarks/competitive/build3d-cloud-memory.mjs "$engine" 2
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cbs-build3d-cloud-memory
+          path: cloud-memory-results/
+          if-no-files-found: warn

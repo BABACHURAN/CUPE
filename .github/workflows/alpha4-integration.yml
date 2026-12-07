@@ -1,0 +1,40 @@
+name: Alpha 4 scan integration
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scan-lab/**'
+      - 'src/**'
+      - 'benchmarks/competitive/build51-*.js'
+      - '.github/workflows/alpha4-integration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify published scanner identities
+        if: github.head_ref == 'integrate-alpha4-main'
+        run: |
+          test "$(git hash-object benchmarks/competitive/build51-sauvola.js)" = 7c4987afe7ba0e9454d53909d476151821826112
+          test "$(git hash-object benchmarks/competitive/build51-png.js)" = 01875c77ba3881f4c8e70e33ad56bf1eb714f448
+          test "$(git hash-object src/image/sauvola.js)" = cd243092f95c59c65e2abba01eaff81159f10582
+          test "$(git hash-object src/image/png.js)" = 4d0ca9778e6b64d1b2e5bcebf23eb5655307342c
+      - name: Smoke test Scan Lab
+        run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 >/tmp/alpha4-integration-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          node scan-lab/chrome.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpha4-integration-browser
+          path: alpha4-scan-results/chrome.json
+          if-no-files-found: warn
