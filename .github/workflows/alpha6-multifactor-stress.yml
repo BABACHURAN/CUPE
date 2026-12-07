@@ -1,0 +1,126 @@
+name: Alpha 6 multifactor gigabyte stress
+on:
+  push:
+    branches: [research-alpha6-unified-compression]
+    paths: ['.github/workflows/alpha6-multifactor-stress.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - {case: scan100-200mb, kind: scan, pages: 100, raw: 20, resolution: standard, profile: balanced, guard: 6291456}
+          - {case: scan100-500mb, kind: scan, pages: 100, raw: 50, resolution: standard, profile: balanced, guard: 6291456}
+          - {case: scan100-1gb, kind: scan, pages: 100, raw: 100, resolution: standard, profile: balanced, guard: 6291456}
+          - {case: scan100-1gb-high, kind: scan, pages: 100, raw: 100, resolution: standard, profile: high, guard: 6291456}
+          - {case: scan30-600dpi-1gb, kind: scan, pages: 30, raw: 30, resolution: 600dpi, profile: high, guard: 6291456}
+          - {case: scan500-high, kind: scan, pages: 500, raw: -1, resolution: standard, profile: high, guard: 6291456}
+          - {case: vector100, kind: vector, pages: 100, raw: -1, resolution: standard, profile: high, guard: 6291456}
+          - {case: mixed100, kind: mixed, pages: 100, raw: -1, resolution: standard, profile: high, guard: 6291456}
+          - {case: bitonal100, kind: bitonal, pages: 100, raw: -1, resolution: standard, profile: high, guard: 6291456}
+          - {case: scan100-200mb-guard1536, kind: scan, pages: 100, raw: 20, resolution: standard, profile: high, guard: 1572864}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare case and tools
+        env:
+          PAGES: ${{ matrix.pages }}
+          RAW: ${{ matrix.raw }}
+          KIND: ${{ matrix.kind }}
+          RESOLUTION: ${{ matrix.resolution }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/evidence /tmp/outputs
+          python -m pip install Pillow==11.3.0 pypdfium2==4.30.0 numpy==2.2.6 scikit-image==0.25.2
+          sudo apt-get update
+          sudo apt-get install -y qpdf poppler-utils mupdf-tools
+          python -m pip freeze > /tmp/evidence/python-versions.txt
+          dpkg-query -W qpdf poppler-utils mupdf-tools > /tmp/evidence/system-versions.txt
+          cat /proc/meminfo > /tmp/evidence/host-meminfo.txt
+          df -h > /tmp/evidence/disk.txt
+          if [ "$RAW" -ge 0 ]; then
+            python benchmarks/pdf-stress/generate.py --out /tmp/fixture --pages "$PAGES" --raw-pages "$RAW" --resolution "$RESOLUTION"
+          else
+            python benchmarks/large-pdf/generate.py --out /tmp/fixture --pages "$PAGES" --kind "$KIND"
+          fi
+          cp /tmp/fixture/manifest.json /tmp/evidence/manifest.json
+          source=$(find /tmp/fixture -maxdepth 1 -name '*.pdf' -print -quit)
+          qpdf --check "$source"
+          test "$(pdfinfo "$source" | awk '/^Pages:/{print $2}')" = "$PAGES"
+          python benchmarks/pdf-stress/prepare.py --out /tmp/stress-lab | tee /tmp/evidence/assets.txt
+          cd benchmarks/large-pdf
+          base=https://raw.githubusercontent.com/BABACHURAN/chirags-toolbox/5624c662bf3d7289bf19c4ed0b282301d2525ed2
+          curl -fsSL "$base/package.json" -o package.json
+          curl -fsSL "$base/package-lock.json" -o package-lock.json
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Measure and validate
+        env:
+          CASE: ${{ matrix.case }}
+          KIND: ${{ matrix.kind }}
+          PAGES: ${{ matrix.pages }}
+          PROFILE: ${{ matrix.profile }}
+          CUPE_PSS_LIMIT_KIB: ${{ matrix.guard }}
+        run: |
+          set -euo pipefail
+          python /tmp/stress-lab/serve.py --dir /tmp/stress-lab --events /tmp/events.jsonl >/tmp/server.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/ >/dev/null
+          node benchmarks/large-pdf/stress-generated.mjs "http://127.0.0.1:8080/?quality=$PROFILE" /tmp/fixture /tmp/evidence/benchmark.json "$KIND" cleanup-transfer-early-destroy /tmp/outputs
+          status=$(python -c 'import json;print(json.load(open("/tmp/evidence/benchmark.json"))["results"][0]["status"])')
+          if [ "$status" != complete ]; then
+            python - <<'PY'
+          import json,pathlib,os
+          d=pathlib.Path('/tmp/evidence');r=json.loads((d/'benchmark.json').read_text())['results'][0]
+          s={'case':os.environ['CASE'],'status':r['status'],'inputBytes':r['bytes'],'pages':r['pages'],'sampledPeakAllPhasesPssKiB':r['sampledPeakAllPhasesPssKiB'],'phase':r['phase'],'guard':r['guard'],'last':r['last'],'errors':r['errors'][-2:],'quality':'not-assessed','disposition':'reject-no-compressed-output'}
+          (d/'outcome.json').write_text(json.dumps(s,indent=2));print('MULTIFACTOR_RESULT '+json.dumps(s))
+          PY
+            exit 0
+          fi
+          source=$(find /tmp/fixture -maxdepth 1 -name '*.pdf' -print -quit)
+          candidate="/tmp/outputs/$KIND.pdf"
+          qpdf --check "$candidate"
+          test "$(pdfinfo "$candidate" | awk '/^Pages:/{print $2}')" = "$PAGES"
+          pdftotext -layout "$source" /tmp/source.txt
+          pdftotext -layout "$candidate" /tmp/candidate.txt
+          if cmp -s /tmp/source.txt /tmp/candidate.txt; then echo true > /tmp/evidence/full-text-match.txt; else echo false > /tmp/evidence/full-text-match.txt; fi
+          # Explicitly sampled source-quality screening; not full-document certification.
+          selection="1,$((PAGES/2)),$PAGES"
+          qpdf --empty --pages "$source" "$selection" -- /tmp/source-sample.pdf
+          qpdf --empty --pages "$candidate" "$selection" -- /tmp/candidate-sample.pdf
+          python benchmarks/pdf-quality/assess.py /tmp/source-sample.pdf /tmp/candidate-sample.pdf --profile "$PROFILE" --out /tmp/evidence/sample-quality.json
+          python - <<'PY'
+          import json,pathlib,os
+          d=pathlib.Path('/tmp/evidence');r=json.loads((d/'benchmark.json').read_text())['results'][0];q=json.loads((d/'sample-quality.json').read_text());p=r['report'];metrics=[x['full'] for x in q['measurements']]
+          text_match=(d/'full-text-match.txt').read_text().strip()=='true'
+          cleanup_ok=len(p['cleanupResults'])==r['pages'] and all(x['result'] is True for x in p['cleanupResults'])
+          smaller=p['outputBytes']<r['bytes']
+          eligible=q['passed'] and text_match and cleanup_ok and smaller and p.get('inputBytesAfterLoad')==0
+          s={'case':os.environ['CASE'],'profile':os.environ['PROFILE'],'status':'complete','pages':r['pages'],'inputBytes':r['bytes'],'outputBytes':p['outputBytes'],'wallMs':r['wallMs'],'sampledPeakPssKiB':r['sampledPeakPssKiB'],'sampledPeakAllPhasesPssKiB':r['sampledPeakAllPhasesPssKiB'],'cleanupOk':cleanup_ok,'bufferTransferred':p.get('inputBytesAfterLoad')==0,'fullTextMatches':text_match,'smaller':smaller,'sampledQualityPass':q['passed'],'worstSamplePsnrDb':min((x['psnrDb'] for x in metrics if x['psnrDb'] is not None),default=None),'worstSampleSsim':min(x['ssim'] for x in metrics if x['ssim'] is not None) if any(x['ssim'] is not None for x in metrics) else None,'disposition':'eligible-for-full-validation' if eligible else 'reject-or-further-investigate','sampleFailures':q['failures'],'guardLimitKiB':r['guardLimitKiB']}
+          (d/'outcome.json').write_text(json.dumps(s,indent=2));print('MULTIFACTOR_RESULT '+json.dumps(s))
+          PY
+      - name: Archive evidence
+        if: always()
+        run: |
+          mkdir -p /tmp/evidence
+          for f in /tmp/events.jsonl /tmp/server.log; do test ! -f "$f" || cp "$f" /tmp/evidence/; done
+          cd /tmp/evidence
+          sha256sum * > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: multifactor-${{ matrix.case }}
+          path: /tmp/evidence/
