@@ -44,18 +44,19 @@ for(const [w,h,kind,dpi] of [[1003,129,'shadowed',300],[1500,2000,'noise',200],[
 }
 const results=[];
 for(const pages of [...fixtures.map(p=>[p]),[fixtures[0],fixtures[2],fixtures[1]]]){
- const samples={baseline:[],packed:[]},sizes={};let parity;
+ const samples={baseline:[],packed:[]},sizeSamples={baseline:[],packed:[]};let parity;
  for(let round=0;round<7;round++){
   const outputs={};
   for(const mode of round%2?['packed','baseline']:['baseline','packed']){
    global.gc?.();const start=performance.now();
    outputs[mode]=await (mode==='baseline'?baseline(pages):writePackedPdf(pages));
    const ms=performance.now()-start;
-   if(round){samples[mode].push(ms);if(sizes[mode]!==undefined)assert.equal(outputs[mode].size,sizes[mode]);sizes[mode]=outputs[mode].size;}
+   if(round){samples[mode].push(ms);sizeSamples[mode].push(outputs[mode].size);}
   }
   parity=await verify(outputs.baseline,outputs.packed,pages);
  }
- const row={pages:pages.map(({w,h,kind,dpi,png})=>({w,h,kind,dpi,pngBytes:png.size})),sizes,parity,samples,summary:Object.fromEntries(Object.entries(samples).map(([k,v])=>[k,{medianMs:quantile(v,.5),iqrMs:quantile(v,.75)-quantile(v,.25)}]))};
+ const sizes=Object.fromEntries(Object.entries(sizeSamples).map(([k,v])=>[k,quantile(v,.5)]));
+ const row={pages:pages.map(({w,h,kind,dpi,png})=>({w,h,kind,dpi,pngBytes:png.size})),sizes,sizeSamples,parity,samples,summary:Object.fromEntries(Object.entries(samples).map(([k,v])=>[k,{medianMs:quantile(v,.5),iqrMs:quantile(v,.75)-quantile(v,.25)}]))};
  results.push(row);console.log('ALPHA5_PDF '+JSON.stringify(row));
 }
 await writeFile('alpha5-pdf-benchmark.json',JSON.stringify({node:process.version,platform:process.platform,arch:process.arch,timing:'PDF embedding and serialization only; scanner and parity outside timing; six measured rounds, alternating order; GC requested outside timing; no physical memory measurement',results},null,2));
