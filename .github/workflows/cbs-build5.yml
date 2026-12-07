@@ -1,0 +1,72 @@
+name: CBS Build 5 block streaming
+on:
+  push:
+    branches: [dev-cbs-build5-block-stream]
+    paths:
+      - '.github/workflows/cbs-build5.yml'
+      - 'benchmarks/competitive/build5*'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  correctness:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+  chrome:
+    needs: correctness
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify kernels
+        run: |
+          test "$(git hash-object src/image/sauvola.js)" = cd243092f95c59c65e2abba01eaff81159f10582
+          test "$(git hash-object benchmarks/competitive/build3-frozen-sauvola.js)" = d7a6d6a089abc9eec1d6f4a83caf14e186075bd3
+          test "$(git hash-object benchmarks/competitive/build4c-sauvola.js)" = c6d31ee598192d48c5a26a74f3db3e6b896ec48f
+          test "$(git hash-object benchmarks/competitive/build4d-sauvola.js)" = c26ae02ac50dffa2c9868c34774db548a4ab7f84
+          test "$(git hash-object benchmarks/competitive/build4e-sauvola.js)" = 78f29c42d9747df961f6542fd6dbffc9bdc7cf52
+          test "$(git hash-object benchmarks/competitive/build4e-png.js)" = f6a03934d803608bce979d4ef902a8b99d68a91e
+          test "$(git hash-object src/image/png.js)" = 4d0ca9778e6b64d1b2e5bcebf23eb5655307342c
+          test "$(git hash-object src/core/runtime.js)" = 0973fe828f744b936d7a21602b71df8d32ea92f0
+          test "$(git hash-object benchmarks/competitive/build4ce-runner.js)" = e1a5e8cd9f0bf2ffe2a252074f12704ee93a5ce0
+          test "$(git hash-object benchmarks/competitive/build5-block-sauvola.js)" = 0bd6d872a0bd07f088f5c807bd931500f05a0b30
+          test "$(git hash-object benchmarks/competitive/build5-block-png.js)" = 1034c36c556252754bb5600b0e41c46f8f07f36e
+          test "$(git hash-object benchmarks/competitive/build5-runner.js)" = 6b6456d46bbfc390913b1d9d6c6d8e87e7b65d3a
+          node --check benchmarks/competitive/build5-chrome.mjs
+      - name: Mobile lab and browser benchmarks
+        run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 >/tmp/b5-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          node benchmarks/competitive/build5-chrome.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cbs-build5-results
+          path: build5-results/
+          if-no-files-found: warn
+      - name: Package standalone lab
+        run: |
+          mkdir -p build5-package/benchmarks/competitive build5-package/src/image build5-package/src/core
+          cp -r benchmarks/competitive/build5-browser build5-package/benchmarks/competitive/
+          cp benchmarks/competitive/{fixtures.js,runner.js,build3-frozen-sauvola.js,build4ce-runner.js,build4c-sauvola.js,build4d-sauvola.js,build4e-sauvola.js,build4e-png.js,build5-block-sauvola.js,build5-block-png.js,build5-runner.js} build5-package/benchmarks/competitive/
+          cp src/image/{sauvola.js,png.js} build5-package/src/image/
+          cp src/core/runtime.js build5-package/src/core/
+          cp LICENSE build5-package/
+          git rev-parse HEAD > build5-package/REVISION.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cbs-build5-mobile-lab
+          path: build5-package/
