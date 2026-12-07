@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "dateIST": "2026-12-07",
+  "experiment": "Build 2 — squared Sauvola threshold",
+  "status": "rejected_correctness_gate",
+  "baseline": {
+    "tag": "v0.2.0-alpha.3",
+    "sourceBlob": "c512c5d43892a06e51851b24bdb4cf94d772b08e"
+  },
+  "candidate": {
+    "commit": "8d7fda374615478bc8f3e756972b8290a50e0516",
+    "sourceBlob": "92d1440efaa1d27123b6ec324b0ab00c2e35b8d7",
+    "branch": "dev-cbs-build2-squared"
+  },
+  "gate": {
+    "runId": 47714120098,
+    "node22": {
+      "jobId": 146286296390,
+      "total": 44,
+      "passed": 42,
+      "failed": 2
+    },
+    "node24": {
+      "jobId": 146286296134,
+      "status": "cancelled",
+      "requestedMatrixReportedPass": true
+    },
+    "requestedMatrix": {
+      "cases": 10368,
+      "comparedPixels": 21621888,
+      "mismatches": 0,
+      "widths": [
+        1,
+        2,
+        7,
+        31,
+        33,
+        200
+      ],
+      "heights": [
+        1,
+        2,
+        7,
+        31,
+        33,
+        200
+      ],
+      "radii": [
+        0,
+        1,
+        15,
+        40
+      ],
+      "ks": [
+        0,
+        0.1,
+        0.2,
+        0.34,
+        0.5,
+        1
+      ],
+      "Rs": [
+        64,
+        128
+      ],
+      "kinds": [
+        "flat",
+        "all-black",
+        "all-white",
+        "uniform-noise",
+        "binary-noise",
+        "document-like"
+      ]
+    },
+    "counterexample": {
+      "width": 1,
+      "height": 1,
+      "pixels": [
+        128
+      ],
+      "radius": 0,
+      "k": 0.2,
+      "R": 5e-324,
+      "n": 1,
+      "mean": 128,
+      "variance": 0,
+      "omk": 0.8,
+      "c": "Infinity",
+      "A": 25.599999999999994,
+      "lhs": 655.3599999999997,
+      "rhs": "NaN",
+      "referenceThreshold": 102.4,
+      "referencePixel": 255,
+      "candidatePixel": 0,
+      "note": "Independent JS arithmetic reproduction of the first failing existing shortcut parity case; the existing test log itself records one mismatch but does not print parameters."
+    },
+    "otherFailure": "Pre-existing shortcut experiment's cancellation test budgets 8*w scratch rather than 16*w; RangeError instead of AbortError. Unmodified."
+  },
+  "benchmark": {
+    "executed": false,
+    "reason": "Hard gate npm test failed; existing parity mismatch. Stop as instructed.",
+    "desktop": null,
+    "android": null,
+    "doxa": null
+  },
+  "productionChanged": false
+}

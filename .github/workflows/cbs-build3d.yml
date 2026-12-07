@@ -1,0 +1,48 @@
+name: CBS Build 3D diagnostics package
+on:
+  push:
+    branches: [dev-cbs-build3d-diagnostics]
+    paths:
+      - '.github/workflows/cbs-build3d.yml'
+      - 'benchmarks/competitive/build3d*'
+      - 'benchmarks/competitive/build3d-browser/**'
+      - 'benchmarks/competitive/*-frozen-sauvola.js'
+      - 'benchmarks/competitive/build21-aa-sauvola.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Diagnostic correctness and balance tests
+        run: node --test benchmarks/competitive/build3d.test.js
+      - name: Package frozen kernels and lab
+        run: |
+          mkdir -p cbs-package/benchmarks/competitive/build3d-browser cbs-package/src/core cbs-package/src/image
+          cp benchmarks/competitive/build3d-browser/{index.html,lab.js,worker.js} cbs-package/benchmarks/competitive/build3d-browser/
+          cp benchmarks/competitive/{fixtures.js,runner.js,build3d-runner.js,alpha3-frozen-sauvola.js,build21-frozen-sauvola.js,build21-aa-sauvola.js,build3-frozen-sauvola.js} cbs-package/benchmarks/competitive/
+          cp src/core/runtime.js cbs-package/src/core/
+          cp src/image/sauvola.js cbs-package/src/image/
+          test "$(git hash-object cbs-package/benchmarks/competitive/alpha3-frozen-sauvola.js)" = c512c5d43892a06e51851b24bdb4cf94d772b08e
+          test "$(git hash-object cbs-package/benchmarks/competitive/build21-frozen-sauvola.js)" = 483197aab075424dea23d77de6bc23f953b88145
+          cmp cbs-package/benchmarks/competitive/build21-frozen-sauvola.js cbs-package/benchmarks/competitive/build21-aa-sauvola.js
+          test "$(git hash-object cbs-package/benchmarks/competitive/build3-frozen-sauvola.js)" = d7a6d6a089abc9eec1d6f4a83caf14e186075bd3
+          cp LICENSE cbs-package/LICENSE-CUPE
+          git rev-parse HEAD > cbs-package/CUPE-REVISION.txt
+          printf '%s\n' 'Run python -m http.server 8080 --bind 127.0.0.1 from extracted folder.' 'Open http://127.0.0.1:8080/benchmarks/competitive/build3d-browser/ in Chrome via ADB reverse.' 'First: 1 MP, cooperative, offset 0, 8 warmups, 16 measured rounds. Export JSON.' 'Repeat with offset 1 in a fresh worker; then no-yield at offset 2. Instrumented mode is a separate diagnostic, not primary timing.' 'No-yield is experimental, not a production recommendation. A/A checks identical module copies; it does not directly measure JIT. No physical RAM measurement.' > cbs-package/START.txt
+      - name: Browser integration smoke
+        run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory cbs-package > /tmp/cbs-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true; cat /tmp/cbs-http.log' EXIT
+          node benchmarks/competitive/build3d-browser-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cbs-build3d-android-diagnostic-lab
+          path: cbs-package/
