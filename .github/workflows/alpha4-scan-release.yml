@@ -1,0 +1,83 @@
+name: Alpha 4 experimental scanner prerelease
+on:
+  push:
+    branches: [release-alpha4-scan-lab]
+    paths:
+      - '.github/workflows/alpha4-scan-release.yml'
+      - 'scan-lab/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: alpha4-scan-release
+  cancel-in-progress: false
+jobs:
+  correctness:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Verify frozen scanner candidates
+        run: |
+          test "$(git hash-object benchmarks/competitive/build51-sauvola.js)" = 7c4987afe7ba0e9454d53909d476151821826112
+          test "$(git hash-object benchmarks/competitive/build51-png.js)" = 01875c77ba3881f4c8e70e33ad56bf1eb714f448
+          test "$(git hash-object src/image/sauvola.js)" = cd243092f95c59c65e2abba01eaff81159f10582
+          test "$(git hash-object src/image/png.js)" = 4d0ca9778e6b64d1b2e5bcebf23eb5655307342c
+      - run: npm test
+  browser:
+    needs: correctness
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Smoke test actual scan lab
+        run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 >/tmp/alpha4-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          node scan-lab/chrome.mjs
+      - name: Package standalone scan lab
+        run: |
+          mkdir -p alpha4-package/scan-lab alpha4-package/src/core alpha4-package/src/image alpha4-package/benchmarks/competitive
+          cp scan-lab/{index.html,lab.js,engine.js,worker.js} alpha4-package/scan-lab/
+          cp src/core/runtime.js alpha4-package/src/core/
+          cp src/image/{sauvola.js,png.js,inspect.js} alpha4-package/src/image/
+          cp benchmarks/competitive/{build51-sauvola.js,build51-png.js} alpha4-package/benchmarks/competitive/
+          cp LICENSE alpha4-package/
+          cp docs/releases/v0.2.0-alpha.4.md alpha4-package/RELEASE-NOTES.md
+          git rev-parse HEAD > alpha4-package/REVISION.txt
+          (cd alpha4-package && zip -q -r ../cupe-alpha4-scan-lab.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alpha4-scan-lab
+          path: |
+            cupe-alpha4-scan-lab.zip
+            alpha4-scan-results/chrome.json
+  release:
+    needs: browser
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: alpha4-scan-lab
+          path: release-assets
+      - name: Publish immutable experimental prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v0.2.0-alpha.4 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Alpha 4 already exists; refusing to overwrite."
+            exit 1
+          fi
+          gh release create v0.2.0-alpha.4 release-assets/cupe-alpha4-scan-lab.zip release-assets/alpha4-scan-results/chrome.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "CUPE v0.2.0-alpha.4 — experimental scanner" --notes-file docs/releases/v0.2.0-alpha.4.md --prerelease --latest=false
