@@ -6,7 +6,11 @@
 
 Lightweight, offline-first unified document and image processing engine optimized for low-end hardware, with modular architecture and benchmark-driven development.
 
-**Latest experimental release: [v0.2.0-alpha.4 — binary scanner](https://github.com/BABACHURAN/CUPE/releases/tag/v0.2.0-alpha.4)**
+**Latest experimental prerelease: [v0.2.0-alpha.5 — Packed PDF Engine](https://github.com/BABACHURAN/CUPE/releases/tag/v0.2.0-alpha.5)**
+
+[Alpha 5 release description](https://github.com/BABACHURAN/CUPE/releases/tag/v0.2.0-alpha.5) · [Alpha 5 source ZIP](https://github.com/BABACHURAN/CUPE/archive/refs/tags/v0.2.0-alpha.5.zip) · [Alpha 5 benchmark evidence](benchmarks/reports/alpha5-build1-android-validation-2026-12-07.md)
+
+**Previous prerelease: Alpha 4 — binary scanner**
 
 [Try Alpha 4 Scan Lab](https://raw.githack.com/BABACHURAN/CUPE/v0.2.0-alpha.4/scan-lab/index.html) · [Standalone ZIP](https://github.com/BABACHURAN/CUPE/releases/download/v0.2.0-alpha.4/cupe-alpha4-scan-lab.zip) · [Alpha 4 release notes](docs/releases/v0.2.0-alpha.4.md) · [Published prerelease](https://github.com/BABACHURAN/CUPE/releases/tag/v0.2.0-alpha.4) · [Benchmark graphs & complete evidence](benchmarks/reports/alpha4-release-report.md)
 
@@ -14,9 +18,9 @@ Alpha 4 scanner research is now integrated into `main` through [PR #4](https://g
 
 Target: Android devices with 2–4 GB RAM. Parent: [Chirag's Toolbox](https://github.com/BABACHURAN/chirags-toolbox).
 
-## Alpha 5 release candidate — packed binary PDF
+## Alpha 5 — packed binary PDF
 
-**Unpublished research candidate: v0.2.0-alpha.5.** Alpha 4 remains the latest published release. Alpha 5 reuses the frozen P32 encoder's compressed image data in 1-bit grayscale PDF 1.4 without RGB expansion. No new writer runtime dependency. Scope: trusted internal binary PNGs only.
+**Published experimental source prerelease: v0.2.0-alpha.5 (7 December 2026).** Integrated into main via [PR #5](https://github.com/BABACHURAN/CUPE/pull/5). Alpha 5 reuses the frozen P32 encoder's compressed image data in 1-bit grayscale PDF 1.4 without RGB expansion. No new writer runtime dependency. Scope: trusted internal binary PNGs only.
 
 | Android workload | Toolbox baseline | Alpha 5 packed |
 |---|---:|---:|
@@ -33,7 +37,7 @@ Up to **180.16× median PDF embedding speed ratio**, not full scan acceleration.
 
 Observed Android active median PSS was 346.36 versus 265.18 MiB, but idle baselines differed substantially: **no confirmed physical RAM savings**. Four real-photo pages reviewed; some faint graph markings and background noise remain. 2 GiB hardware unverified. No general PDF compression or Toolbox production integration.
 
-[Proposed release notes](docs/releases/v0.2.0-alpha.5.md) · [Android performance and RAM](benchmarks/reports/alpha5-build1-android-results-2026-12-07.md) · [Android final validation](benchmarks/reports/alpha5-build1-android-validation-2026-12-07.md) · [Cloud comparison](benchmarks/reports/alpha5-build1-cloud-results.json) · [Independent multipage CI evidence](benchmarks/reports/alpha5-build1-stress-ci-results.md) · [Research lab source](benchmarks/packed-pdf/validation.html)
+[Published release notes](https://github.com/BABACHURAN/CUPE/releases/tag/v0.2.0-alpha.5) · [Android performance and RAM](benchmarks/reports/alpha5-build1-android-results-2026-12-07.md) · [Android final validation](benchmarks/reports/alpha5-build1-android-validation-2026-12-07.md) · [Cloud comparison](benchmarks/reports/alpha5-build1-cloud-results.json) · [Independent multipage CI evidence](benchmarks/reports/alpha5-build1-stress-ci-results.md) · [Research lab source](benchmarks/packed-pdf/validation.html)
 
 ## Alpha 4 benchmark highlights
 
@@ -59,7 +63,7 @@ All six real-photo paired comparisons passed exact decoded binary pixel checks. 
 
 ## Current scope and next milestone
 
-Current scope: shared runtime, image preparation, binary scanning, PNG encoding and experimental packed binary PDF embedding on this research branch. Next priority: review the Alpha 5 candidate, audit release asset notices, validate broader devices (including 2 GiB hardware) and design a safe integration fallback. General PDF compression and production integration remain future work.
+Current scope: shared runtime, image preparation, binary scanning, PNG encoding and experimental packed binary PDF embedding. Next priority: audit benchmark ZIP redistribution notices, validate broader devices (including 2 GiB hardware) and design a safe integration fallback. General PDF compression and production integration remain future work.
 
 ## Architecture & workflow
 
