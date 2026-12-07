@@ -1,0 +1,122 @@
+name: Alpha 6 cleanup large-document stress
+on:
+  push:
+    branches: [research-alpha6-unified-compression]
+    paths: ['.github/workflows/alpha6-cleanup-stress.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare pinned assets and reference fixture
+        run: |
+          set -euo pipefail
+          python -m pip install Pillow==11.3.0
+          sudo apt-get update
+          sudo apt-get install -y qpdf poppler-utils
+          mkdir -p /tmp/evidence /tmp/outputs
+          python benchmarks/large-pdf/generate.py --kind scan --pages 10 --out /tmp/fixture-10
+          python benchmarks/large-pdf/prepare.py --out /tmp/step0-lab | tee /tmp/step0-assets.txt
+          cd benchmarks/large-pdf
+          base=https://raw.githubusercontent.com/BABACHURAN/chirags-toolbox/5624c662bf3d7289bf19c4ed0b282301d2525ed2
+          curl -fsSL "$base/package.json" -o package.json
+          curl -fsSL "$base/package-lock.json" -o package-lock.json
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Gated 250 then 500-page cleanup tests
+        run: |
+          set -euo pipefail
+          python /tmp/step0-lab/serve.py --dir /tmp/step0-lab --events /tmp/step0-events.jsonl > /tmp/step0-server.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/ >/dev/null
+          run() {
+            local pages="$1" variant="$2"
+            local corpus="/tmp/fixture-$pages" label="$variant-$pages"
+            if [ "$pages" != 10 ]; then
+              python benchmarks/large-pdf/generate.py --kind scan --pages "$pages" --out "$corpus"
+            fi
+            cp "$corpus/manifest.json" "/tmp/evidence/$label-manifest.json"
+            qpdf --check "$corpus/scan-$pages.pdf"
+            test "$(pdfinfo "$corpus/scan-$pages.pdf" | awk '/^Pages:/{print $2}')" = "$pages"
+            node benchmarks/large-pdf/desktop.mjs http://127.0.0.1:8080/ "$corpus" "/tmp/evidence/$label.json" scan "$variant" "/tmp/outputs/$label"
+            python -c 'import json,sys; r=json.load(open(sys.argv[1]))["results"][0]; assert r["status"]=="complete",r["errors"]; assert r["sampledPeakPssKiB"] is not None or r["pages"]==10; assert r["report"]["outputBytes"]<=r["bytes"]; assert r["variant"]!="page-cleanup" or (len(r["report"]["cleanupResults"])==r["pages"] and all(x["result"] is True for x in r["report"]["cleanupResults"]))' "/tmp/evidence/$label.json"
+            qpdf --check "/tmp/outputs/$label/scan.pdf"
+            test "$(pdfinfo "/tmp/outputs/$label/scan.pdf" | awk '/^Pages:/{print $2}')" = "$pages"
+            pdfimages -j "/tmp/outputs/$label/scan.pdf" "/tmp/outputs/$label/image"
+            python - "$pages" "$label" <<'PY'
+          import sys, pathlib, hashlib, json
+          from PIL import Image
+          pages=int(sys.argv[1]); label=sys.argv[2]
+          d=pathlib.Path('/tmp/outputs')/label
+          images=sorted(d.glob('image-*'))
+          assert len(images)==pages, (len(images),pages)
+          rows=[]
+          for i,p in enumerate(images):
+              assert p.suffix=='.jpg', p
+              with Image.open(p) as im:
+                  assert im.size==(1240,1754),(i,im.size)
+                  im.load()
+              rows.append({'page':i+1,'sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'bytes':p.stat().st_size})
+          assert len({x['sha256'] for x in rows})==pages, 'Unexpected duplicate image payloads'
+          dest=pathlib.Path('/tmp/evidence')/(label+'-images.json')
+          dest.write_text(json.dumps(rows,indent=2))
+          if label!='baseline-10':
+              ref=json.loads((dest.parent/'baseline-10-images.json').read_text())
+              assert rows[:10]==ref, 'First ten JPEG payloads differ from baseline'
+          print('STRESS_IMAGES_PASS '+json.dumps({'label':label,'decodedImages':pages,'prefixParity':label!='baseline-10'}))
+          PY
+            pdftoppm -f 1 -l 10 -r 100 "/tmp/outputs/$label/scan.pdf" "/tmp/outputs/$label/render"
+            python - "$label" <<'PY'
+          import sys, pathlib, hashlib, json
+          label=sys.argv[1]; d=pathlib.Path('/tmp/outputs')/label
+          rasters=sorted(d.glob('render-*.ppm'))
+          assert len(rasters)==10
+          hashes=[hashlib.sha256(p.read_bytes()).hexdigest() for p in rasters]
+          out=pathlib.Path('/tmp/evidence')/(label+'-render.json')
+          out.write_text(json.dumps(hashes,indent=2))
+          if label!='baseline-10':
+              assert hashes==json.loads((out.parent/'baseline-10-render.json').read_text()), '100 DPI prefix raster parity failed'
+          print('STRESS_RENDER_PASS '+label)
+          PY
+            echo "STRESS_GATE_PASS $label"
+          }
+          run 10 baseline
+          run 250 page-cleanup
+          run 500 page-cleanup
+          python - <<'PY'
+          import json,pathlib
+          d=pathlib.Path('/tmp/evidence')
+          rows=[]
+          for p in [250,500]:
+              r=json.loads((d/f'page-cleanup-{p}.json').read_text())['results'][0]
+              valid=[s for s in r['samples'] if s['pssKiB'] is not None and r['startWallMs']<=s['wallMs']<=r['endWallMs']]
+              rows.append(dict(pages=p,inputBytes=r['bytes'],outputBytes=r['report']['outputBytes'],wallMs=r['wallMs'],sampledPeakPssKiB=r['sampledPeakPssKiB'],validSamples=len(valid),cleanupCalls=len(r['report']['cleanupResults']),last=r['last']))
+          print('CLEANUP_STRESS_SUMMARY '+json.dumps(rows))
+          (d/'stress-summary.json').write_text(json.dumps(rows,indent=2))
+          PY
+      - name: Archive raw evidence even on failure
+        if: always()
+        run: |
+          mkdir -p /tmp/evidence
+          for f in /tmp/step0-assets.txt /tmp/step0-events.jsonl /tmp/step0-server.log; do
+            test ! -f "$f" || cp "$f" /tmp/evidence/
+          done
+          cd /tmp/evidence
+          sha256sum * > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpha6-cleanup-large-stress
+          path: /tmp/evidence/
