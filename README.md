@@ -6,7 +6,9 @@
 
 Lightweight, offline-first unified document and image processing engine optimized for low-end hardware, with modular architecture and benchmark-driven development.
 
-**v0.1.0 — Foundation (in development)**
+**Current published release: [v0.2.0-alpha.3](https://github.com/BABACHURAN/CUPE/releases/tag/v0.2.0-alpha.3)** — experimental alpha software, not production-ready.
+
+Next candidate: v0.2.0-alpha.4 (Build 3 reciprocal optimization; not released).
 
 Target: Android devices with 2–4 GB RAM. Parent: [Chirag's Toolbox](https://github.com/BABACHURAN/chirags-toolbox).
 
@@ -16,7 +18,7 @@ Target: Android devices with 2–4 GB RAM. Parent: [Chirag's Toolbox](https://gi
   <img src="docs/assets/cupe-architecture.svg" alt="CUPE public API, shared core, lazy module loader, processing engines and output" width="600">
 </p>
 
-The diagram represents the proposed standalone engine architecture, not implemented functionality.
+The diagram is the architectural target. The shared runtime and initial image kernels are implemented; PDF and other planned modules are not yet delivered.
 
 [Core Chip logo](docs/assets/cupe-logo.svg) · [Original workflow diagram](docs/assets/workflow.svg)
 
@@ -28,12 +30,31 @@ The diagram represents the proposed standalone engine architecture, not implemen
 - Reproducible baseline versus experimental benchmarks.
 - No Toolbox changes without approval.
 
-## Confirmed future tools
+## Planned tools (not implemented in this engine)
 Extract Embedded Images; Batch Image Resizer; Image Format Converter; Word to PDF; PowerPoint to PDF; Invoice & Receipt Generator; CSV / Excel Converter; ZIP Extractor & Creator; PDF OCR (searchable PDF); Fun Photo Booth; Image Upscaler; Graph & Chart Generator.
 
-## Foundation
-Foundation development has started. [Core specification](docs/core-specification.md) · [Playground source](playground/index.html). Initial runtime, synthetic benchmark runner and unit tests are committed. Run `npm test` locally; serve the repository with `npm run serve` and open `/playground/`. [Open CUPE Lab](https://babachuran.github.io/CUPE/playground/). Initial Android smoke test succeeded. Resource-profile dashboard, synthetic worker tasks, JSON export and offline shell caching are committed but not yet validated on-device. Actual Toolbox baselines, image experiments and automated test verification remain pending. No performance claims or production integration yet.
-[Open CUPE Image Lab](https://babachuran.github.io/CUPE/image-lab/)
+## Implemented in Alpha.3
+- Shared task runtime with progress, cancellation, cleanup and configurable tracked-buffer accounting.
+- Reference, banded and rolling grayscale Sauvola binarization; rolling kernel tracks `width × height + 16 × width` bytes for output and scratch.
+- Native streaming grayscale PNG encoder (CompressionStream required), with explicit canvas export alternative in the image lab.
+- Browser playground, image lab, synthetic fixtures and regression tests.
+
+## Try locally
+Use Node.js 22 or 24 for tests; Python 3 for the local static server.
+
+```sh
+npm test
+npm run serve
+```
+
+Open [Runtime Lab](http://localhost:8080/playground/) or [Image Lab](http://localhost:8080/image-lab/). Hosted entry points: [Runtime Lab](https://babachuran.github.io/CUPE/playground/) · [Image Lab](https://babachuran.github.io/CUPE/image-lab/). Hosted deployment freshness is not verified here.
+
+## Benchmark evidence and release status
+[Build 3D Android diagnostics](benchmarks/reports/build3d-android-2026-12-07.md) · [Changelog](CHANGELOG.md) · [Release checklist](docs/release-checklist.md).
+
+The Build 3 candidate has repeatable warm-kernel improvements on one Android browser/device across synthetic 1, 3 and 12.53 MP fixtures. It remains separate from the released Alpha.3 kernel. Cold-start measurements, physical browser-memory validation for Build 3, full release regression checks and a review of the incremental performance target are required before promotion.
+
+Tracked buffers are not total process RAM; a 2 GB hardware target is not a verified compatibility claim. No full scanner/PDF speed claim, real-document quality guarantee or Toolbox production integration is implied.
 
 ## License and branding
 
