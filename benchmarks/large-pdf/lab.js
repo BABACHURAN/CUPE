@@ -8,9 +8,9 @@ function releaseCanvas(cv){try{cv.width=cv.height=1}catch{}}
 function opStale(){return false}
 function stage(name,page=0,total=0){last={runId,stage:name,page,total,wallMs:Date.now(),elapsedMs:performance.now()-report.startPerf};report.last=last;$('status').textContent=JSON.stringify(last,null,2);if(total)$('progress').value=page/total;
  // Local host records checkpoints even if browser crashes. No document content.
- if(!page||page%10===0||['serialize','cleanup','complete','error'].includes(name)){console.log('STEP0 '+JSON.stringify(last));try{navigator.sendBeacon('/events',JSON.stringify(last))}catch{}}
+ if(true){console.log('STEP0 '+JSON.stringify(last));try{navigator.sendBeacon('/events',JSON.stringify(last))}catch{}}
 }
-async function runBaseline(file,mode){if(active)throw Error('Busy');active=true;runId=crypto.randomUUID();report={revision:'alpha6-step0-v1',runId,mode,fixture:file.name,sourceBytes:file.size,startWallMs:Date.now(),startPerf:performance.now(),environment:{userAgent:navigator.userAgent,deviceMemoryGiB:navigator.deviceMemory??null,hardwareConcurrency:navigator.hardwareConcurrency??null},complete:false};$('run').disabled=true;$('export').disabled=true;
+async function runBaseline(file,mode){if(active)throw Error('Busy');active=true;runId=crypto.randomUUID();report={revision:'alpha6-step0-v2-per-page',runId,mode,fixture:file.name,sourceBytes:file.size,startWallMs:Date.now(),startPerf:performance.now(),environment:{userAgent:navigator.userAgent,deviceMemoryGiB:navigator.deviceMemory??null,hardwareConcurrency:navigator.hardwareConcurrency??null},complete:false};$('run').disabled=true;$('export').disabled=true;
  try{stage('read-file');const buf=new Uint8Array(await file.arrayBuffer());assertPdfBytes(buf);stage('file-read');let bytes;
  if(mode==='light'){stage('load-pdflib');await libPdfLib();stage('parse-light');const doc=await PDFDocument.load(buf,{ignoreEncryption:true});stage('serialize-light',0,doc.getPageCount());bytes=await doc.save({useObjectStreams:true});}
  else{const [dpi,q]=mode==='small'?[110,.6]:[150,.75];bytes=await rasterizePdf(buf,dpi,q,()=>{},null);}
