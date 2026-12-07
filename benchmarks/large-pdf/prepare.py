@@ -25,6 +25,10 @@ for old,new in [
 ('try{await pdf.destroy()}','stage("cleanup",pdf.numPages,pdf.numPages);try{await pdf.destroy()}')]:
     if code.count(old)!=1:raise RuntimeError('Probe anchor changed: '+old)
     code=code.replace(old,new)
-(out/'baseline.js').write_text(code,encoding='utf-8')
+# Separate diagnostic variant; baseline bytes and settings stay unchanged.
+anchor='}finally{releaseCanvas(cv)}'
+if code.count(anchor)!=1:raise RuntimeError('Cleanup anchor changed')
+variant=code.replace('async function rasterizePdf(', 'async function rasterizePdfCleanup(',1).replace(anchor, '}finally{releaseCanvas(cv);stage("page-cleanup",i,pdf.numPages);const cleaned=page.cleanup();recordCleanup(cleaned,i)}',1)
+(out/'baseline.js').write_text(code+'\n'+variant,encoding='utf-8')
 for name in ['index.html','lab.js','serve.py']:shutil.copyfile(here/name,out/name)
 print('Lab ready:',out.resolve())
