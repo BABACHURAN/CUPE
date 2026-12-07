@@ -1,0 +1,49 @@
+name: Alpha 6 classic PDF lossless validation
+on:
+  push:
+    branches: [research-alpha6-unified-compression]
+    paths:
+      - 'src/pdf/**'
+      - 'benchmarks/pdf-compression/**'
+      - '.github/workflows/alpha6-lossless.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          test "$(git hash-object benchmarks/packed-pdf/writer.js)" = 95af4071fe20476793c98502c331402a3b6aa578
+          curl --fail --location --retry 3 --output /tmp/toolbox-pdf-lib.cjs https://raw.githubusercontent.com/BABACHURAN/chirags-toolbox/5624c662bf3d7289bf19c4ed0b282301d2525ed2/assets/lib-3.js
+          echo "0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f  /tmp/toolbox-pdf-lib.cjs" | sha256sum --check
+          node benchmarks/pdf-compression/classic-lossless-ci.mjs /tmp/toolbox-pdf-lib.cjs
+      - run: sudo apt-get update && sudo apt-get install -y qpdf poppler-utils
+      - name: Independent syntax, searchable text, rendering and image checks
+        run: |
+          cd /tmp/alpha6-lossless
+          for f in original optimized; do
+            qpdf --check "$f.pdf"
+            pdfinfo -f 1 -l 2 "$f.pdf" > "$f.info"
+            pdftotext -layout "$f.pdf" "$f.txt"
+            pdftoppm -r 144 "$f.pdf" "$f"
+            pdfimages -ppm "$f.pdf" "$f-image" || pdfimages "$f.pdf" "$f-image"
+          done
+          grep -q 'CUPE searchable text' original.txt
+          cmp original.txt optimized.txt
+          cmp original-1.ppm optimized-1.ppm
+          cmp original-2.ppm optimized-2.ppm
+          cmp original-image-000.ppm optimized-image-000.ppm
+          grep -E '^(Title:|Author:|Pages:|Page +[12] (size|rot):)' original.info > original.fields
+          grep -E '^(Title:|Author:|Pages:|Page +[12] (size|rot):)' optimized.info > optimized.fields
+          cmp original.fields optimized.fields
+          echo 'Exact rendered pages, extracted image, text and metadata fields match'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alpha6-lossless-synthetic-evidence
+          path: /tmp/alpha6-lossless/
