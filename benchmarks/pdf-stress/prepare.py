@@ -8,7 +8,7 @@ def one(s,old,new):
     if s.count(old)!=1:raise RuntimeError('Changed anchor '+old)
     return s.replace(old,new,1)
 path=out/'lab.js';s=path.read_text()
-s=one(s,"const [dpi,q]=mode==='small'?[110,.6]:[150,.75];","const quality=new URLSearchParams(location.search).get('quality')||'balanced';const profiles={high:[300,.95],balanced:[150,.75]};if(!Object.hasOwn(profiles,quality))throw Error('Unknown quality');const [dpi,q]=profiles[quality];report.qualityProfile=quality;report.dpi=dpi;report.jpegQuality=q;")
+s=one(s,"const [dpi,q]=mode==='small'?[110,.6]:[150,.75];","const quality=new URLSearchParams(location.search).get('quality')||'balanced';const profiles={high:[300,.95],balanced:[150,.75],q90:[300,.90],q85:[300,.85],q80:[300,.80],q75:[300,.75],dpi250:[250,.95],dpi200:[200,.95]};if(!Object.hasOwn(profiles,quality))throw Error('Unknown quality');const [dpi,q]=profiles[quality];report.qualityProfile=quality;report.dpi=dpi;report.jpegQuality=q;")
 path.write_text(s)
 # Keep the historical desktop driver unchanged. Copy beside it for package resolution.
 s=(root/'large-pdf'/'desktop.mjs').read_text()
