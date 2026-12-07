@@ -48,7 +48,7 @@ export async function runScan({gray,w,h,mode="compare",runs=2,radius=15,k=.2,bud
  for(let i=0;i<=runs;i++){
   const order=i%2?[...modes].reverse():modes.slice(),round={phase:i===0?"warmup":"measured",order,samples:{},parity:null},blobs={};report.rounds.push(round);
   for(const engine of order){const runtime=createRuntime({budgetBytes}),start=performance.now();const r=await runtime.run(ctx=>scan(gray,w,h,ctx,opts,engine),{onProgress:p=>onProgress((completed+p)/total,engine+" · "+round.phase)});const ms=performance.now()-start;
-   const expected=engine==="4A"?w*h+planPngExport(w,h).maxRawBlockBytes:planOptimizedBlocks(w,h,engine==="P32"?1:8).trackedBytes;
+   const expected=engine==="4A"?w*h+Math.max(16*w,planPngExport(w,h).maxRawBlockBytes):planOptimizedBlocks(w,h,engine==="P32"?1:8).trackedBytes;
    if(r.peakTrackedBytes!==expected)throw Error("Tracked allocation mismatch");
    blobs[engine]=r.output.blob;round.samples[engine]={ms,trackedBytes:r.peakTrackedBytes,pngBytes:r.output.blob.size,bitDepth:engine==="P32"?1:8};completed++;
   }
