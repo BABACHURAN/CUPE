@@ -16,3 +16,7 @@ Development-only fixture generation uses Pillow 11.3.0 (HPND license, upstream h
 ## Alpha 6 input-transfer diagnostic — independent validation tools
 
 External development-only validators: MuPDF `mutool` (AGPL-3.0 or commercial licensing; https://mupdf.com/licensing/), invoked as a separate CLI executable, and pypdfium2 4.30.0 (Apache-2.0 OR BSD-3-Clause bindings, PDFium BSD-style license plus upstream component notices; https://pypi.org/project/pypdfium2/4.30.0/). These validate exact 100 DPI output pixels, are not linked into browser code, and are not redistributed by CUPE. CI records actual installed validator versions. No new runtime dependency. Exact third-party redistribution audit remains a stable-release gate.
+
+## Alpha 6 source quality assessment
+
+Research-only Python metrics: NumPy 2.2.6 (BSD-3-Clause, https://numpy.org/doc/stable/license.html) and scikit-image 0.25.2 (BSD-3-Clause, https://scikit-image.org/docs/stable/license.html). CI records the complete resolved Python package inventory; transitive license review remains required before redistribution. Not shipped in CUPE, no new runtime dependency.
