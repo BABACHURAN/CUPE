@@ -14,6 +14,27 @@ Alpha 4 scanner research is now integrated into `main` through [PR #4](https://g
 
 Target: Android devices with 2–4 GB RAM. Parent: [Chirag's Toolbox](https://github.com/BABACHURAN/chirags-toolbox).
 
+## Alpha 5 release candidate — packed binary PDF
+
+**Unpublished research candidate: v0.2.0-alpha.5.** Alpha 4 remains the latest published release. Alpha 5 reuses the frozen P32 encoder's compressed image data in 1-bit grayscale PDF 1.4 without RGB expansion. No new writer runtime dependency. Scope: trusted internal binary PNGs only.
+
+| Android workload | Toolbox baseline | Alpha 5 packed |
+|---|---:|---:|
+| 3 × 12.53 MP synthetic pages, median PDF Blob time | 4251.70 ms | 23.60 ms |
+| Same workload, median file size | 393382 B | 36393 B |
+| Sustained single-page materialized PDF median | 1806.40 ms | 23.50 ms |
+| Sustained deadline misses | 8/30 | 0/30 |
+
+Up to **180.16× median PDF embedding speed ratio**, not full scan acceleration. Eight further Android validation sessions completed 254 pages with **1,359,442,560 repeated binary sample comparisons and zero reported mismatches**. A 100-page 3 MP synthetic document materialized in 660.7 ms after scanning/preparation; 50-page 12.53 MP synthetic document in 481.5 ms. Verification and disk writing excluded. Independent cloud small-fixture stress tests passed through 100 pages.
+
+![Android PDF embedding latency](benchmarks/reports/assets/alpha5/android-pdf-speed.svg)
+
+![Android multipage materialization](benchmarks/reports/assets/alpha5/android-validation-scaling.svg)
+
+Observed Android active median PSS was 346.36 versus 265.18 MiB, but idle baselines differed substantially: **no confirmed physical RAM savings**. Four real-photo pages reviewed; some faint graph markings and background noise remain. 2 GiB hardware unverified. No general PDF compression or Toolbox production integration.
+
+[Proposed release notes](docs/releases/v0.2.0-alpha.5.md) · [Android performance and RAM](benchmarks/reports/alpha5-build1-android-results-2026-12-07.md) · [Android final validation](benchmarks/reports/alpha5-build1-android-validation-2026-12-07.md) · [Cloud comparison](benchmarks/reports/alpha5-build1-cloud-results.json) · [Independent multipage CI evidence](benchmarks/reports/alpha5-build1-stress-ci-results.md) · [Research lab source](benchmarks/packed-pdf/validation.html)
+
 ## Alpha 4 benchmark highlights
 
 Tested on a 4 GiB browser-reported Android device. Results are specific to the tested 12.53 MP binary-scanning workloads, not general PDF processing.
@@ -38,7 +59,7 @@ All six real-photo paired comparisons passed exact decoded binary pixel checks. 
 
 ## Current scope and next milestone
 
-Current scope: shared runtime, image preparation, binary scanning and PNG encoding. Next priority: direct packed binary PDF embedding, avoiding the existing PDF library's RGB expansion. General PDF compression, multipage validation and production integration remain future work.
+Current scope: shared runtime, image preparation, binary scanning, PNG encoding and experimental packed binary PDF embedding on this research branch. Next priority: review the Alpha 5 candidate, audit release asset notices, validate broader devices (including 2 GiB hardware) and design a safe integration fallback. General PDF compression and production integration remain future work.
 
 ## Architecture & workflow
 
