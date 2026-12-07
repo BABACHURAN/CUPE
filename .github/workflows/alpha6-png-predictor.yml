@@ -1,0 +1,58 @@
+name: Alpha 6 PNG predictor codec experiment
+on:
+  push:
+    branches: [research-alpha6-unified-compression]
+    paths: ['.github/workflows/alpha6-png-predictor.yml','src/pdf/png-predictor.js','benchmarks/png-predictor/**','test/png-predictor.test.js']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Codec unit tests
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/evidence
+          npm test | tee /tmp/evidence/tests.txt
+      - name: Install independent PDF validators
+        run: |
+          python -m pip install Pillow==11.3.0 pypdfium2==4.30.0
+          sudo apt-get update
+          sudo apt-get install -y qpdf poppler-utils mupdf-tools
+          python -m pip freeze > /tmp/evidence/python-versions.txt
+          dpkg-query -W qpdf poppler-utils mupdf-tools > /tmp/evidence/system-versions.txt
+      - name: Encode and verify all candidates
+        run: |
+          set -euo pipefail
+          node benchmarks/png-predictor/compare.mjs /tmp/predictors
+          cp /tmp/predictors/results.json /tmp/evidence/
+          for kind in phone-noise smooth text random rgb; do
+            python benchmarks/pdf-optimization/verify.py "/tmp/predictors/$kind-raw.pdf" --pages 1 --out "/tmp/evidence/$kind-source.json"
+            for mode in plain sub up adaptive; do
+              python benchmarks/pdf-optimization/verify.py "/tmp/predictors/$kind-$mode.pdf" --pages 1 --out "/tmp/evidence/$kind-$mode.json" --reference "/tmp/evidence/$kind-source.json"
+              echo "PREDICTOR_GATE_PASS $kind $mode"
+            done
+          done
+          python - <<'PY'
+          import json
+          rows=json.load(open('/tmp/evidence/results.json'))
+          for kind in sorted({r['kind'] for r in rows}):
+              r=[x for x in rows if x['kind']==kind]
+              plain=next(x for x in r if x['mode']=='plain')
+              best=min(r,key=lambda x:x['pdfBytes'])
+              print('PREDICTOR_SUMMARY '+json.dumps({'kind':kind,'plainPdfBytes':plain['pdfBytes'],'bestMode':best['mode'],'bestPdfBytes':best['pdfBytes'],'savingVsPlain':1-best['pdfBytes']/plain['pdfBytes'],'rawBytes':best['sourceBytes'],'bestEncodeMs':best['encodeMs'],'plainEncodeMs':plain['encodeMs']}))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: png-predictor-evidence
+          path: /tmp/evidence/
