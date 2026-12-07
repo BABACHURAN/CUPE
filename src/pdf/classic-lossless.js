@@ -44,7 +44,24 @@ function graph(doc,lib,parsed){
   bad();
  }
  for(const [ref,obj] of objects){if(ref.generationNumber!==0||!parsed.objects.has(ref.objectNumber))bad();walk(obj);}
- const pages=doc.getPages();if(pages.length<1||pages.length>MAX_PAGES)bad();
+ // Check the page-tree reference graph before invoking the parser's page traversal.
+ const name=k=>PDFName.of(k),root=doc.context.lookup(doc.context.trailerInfo.Root);
+ if(!(root instanceof PDFDict)||root.get(name('Type'))?.toString()!=='/Catalog')bad();
+ const visited=new Set(),leaves=new Set();
+ function tree(ref,parent,depth){
+  if(!(ref instanceof PDFRef)||depth>32||visited.has(ref.objectNumber))bad();visited.add(ref.objectNumber);
+  const node=doc.context.lookup(ref);if(!(node instanceof PDFDict))bad();
+  const actualParent=node.get(name('Parent'));
+  if(parent?(!(actualParent instanceof PDFRef)||actualParent.toString()!==parent.toString()):actualParent!==undefined)bad();
+  const type=node.get(name('Type'))?.toString();
+  if(type==='/Page'){if(!parent||leaves.size>=MAX_PAGES)bad();leaves.add(ref.objectNumber);return 1;}
+  if(type!=='/Pages')bad();
+  const kids=node.get(name('Kids')),count=node.get(name('Count'));if(!(kids instanceof PDFArray)||!(count instanceof PDFNumber)||kids.size()<1||kids.size()>MAX_PAGES)bad();
+  let total=0;for(let i=0;i<kids.size();i++)total+=tree(kids.get(i),ref,depth+1);
+  if(total!==count.asNumber()||total>MAX_PAGES)bad();return total;
+ }
+ tree(root.get(name('Pages')),null,0);
+ const pages=doc.getPages();if(pages.length<1||pages.length>MAX_PAGES||pages.length!==leaves.size)bad();
  const contents=new Set();
  for(const p of pages){
   const {width,height}=p.getSize();if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0||width>14400||height>14400)bad();
