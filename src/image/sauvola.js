@@ -240,10 +240,16 @@ function rollingRow(input,out,cols,squares,w,h,y,r,k,R,omk,c,fast){
    for(x++;x<interiorEnd;x++){
     const a=x-r-1,b=x+r;
     sum+=cols[b]-cols[a];square+=squares[b]-squares[a];
-    const p=input[offset+x],mean=sum*inv,second=square*inv;
-    const variance=Math.max(0,second-mean*mean),A=p-mean*omk;
+    const p=input[offset+x],mean=sum*inv;
+    // For 8-bit samples sigma <=127.5; for R>=128 and 0<=k<=1
+    // the threshold is at most the mean in exact arithmetic.
+    // Strict margin covers reciprocal/threshold rounding; uncertain
+    // samples keep the original guarded decision and exact fallback.
+    if(R>=128 && p-mean>1e-8){out[offset+x]=255;continue;}
+    const A=p-mean*omk;
     if(A < -1e-8){out[offset+x]=0;continue;}
     if(A > 1e-8){
+     const second=square*inv,variance=Math.max(0,second-mean*mean);
      const D=A*A-c*mean*mean*variance;
      if(D>1e-5){out[offset+x]=255;continue;}
      if(D< -1e-5){out[offset+x]=0;continue;}
