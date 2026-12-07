@@ -1,0 +1,18 @@
+# Alpha 6 Adaptive Batch Processing (ABP) experiment
+
+Research-only. Production Toolbox, existing safe-mode ceilings, previous releases and the validated canonical lossless path remain unchanged.
+
+## Design
+- Bounded logical page batches, not separately exported PDFs. Each worker validates the canonical source header, classic xref, page geometry, image dictionary and payload length for its assigned range.
+- Maximum 512 MiB source, 100 pages, 16 MiB decoded image, 3 pages and 32 MiB combined input/decoded cost per batch, 16 MiB retained replacement payloads per batch. A single page over budget rejects the job. These are provisional research limits, not phone guarantees.
+- Immutable original File/Blob; at most 256 KiB explicit reads/writes. Only raw or Flate canonical image-only PDFs are supported; no general PDF parser, JPEG re-encoding, segmentation or physical PDF splitting.
+- A dedicated worker per batch writes verified image data and unchanged page objects sequentially into one unique OPFS temporary file. Compression is lossless, each replaced stream verified against original raw bytes. Flush and close sync file access before returning the next offset; terminate worker before starting the next. In-memory offset table/checkpoints only. No crash-resume feature yet.
+- Experimental cooldown options 0/500/1000/2000 ms. Compare 0 and 1000 in CI; sleeping does not guarantee garbage collection or physical RAM reclamation.
+- Estimate storage headroom before admission (source size +32 MiB), check file size at each batch boundary, validate monotonic object index, finish xref/trailer in a final worker. Fail closed on unsupported input, errors, no savings, quota failures or oversized output. Preserve the original. 30s worker watchdog and 180s job deadline; browser suspension or stalled storage operations can delay timers. Module-local single-job lock, not cross-tab locking. Cancellation terminates the worker and attempts to delete temporary data; a successful result retains its file until caller explicitly releases it after saving. No automatic stale-file sweep yet. A cleanup failure is surfaced, not silently claimed successful.
+- OPFS and dedicated worker sync access required. No fallback that loads the entire large PDF or bypasses the established low-memory admission path.
+
+## Experiment
+Same hosted desktop runner, fresh browser each variant; 2-page smoke then 50-page ~500 MB actual raw grayscale fixture. Compare A existing lossless Blob assembly, B OPFS + recycled workers/no wait, C OPFS + recycled workers/1s wait. Reverse order for the larger fixture. One session per arm; not a repeated median. Capture complete browser-process-tree PSS at 2s intervals, wall time, retained payloads and batch positions. Exact two-renderer source parity at 100 DPI on all pages, plus native raw-byte verification for replaced images, qpdf and page geometry/structure checks. Download completed output then explicitly release temporary file. 1.5 GiB sampled desktop guard; not a hard RAM cap or emulated 4 GB Android. External validators used only in CI.
+
+## Acceptance
+No production integration or raised device limits until repeated paired trials demonstrate measurable benefit versus the already efficient direct lossless path and physical 4 GB/2 GB devices pass. Separate future cases for already compressed JPEGs, mixed documents, storage quota exhaustion, cancellation mid-batch, worker death, stale storage recovery and concurrent tabs. Real thermal/battery and background-tab behavior need measurement. The current prototype intentionally rejects unsupported semantics instead of risking document corruption.
