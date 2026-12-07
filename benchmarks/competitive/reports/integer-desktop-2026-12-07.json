@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "dateIST": "2026-12-07",
+  "revision": "78411ccd03a2824dcfb29e8049434b9a77ee49a6",
+  "runId": 47713386593,
+  "artifactId": 16014221855,
+  "node": "24.22.3",
+  "os": "Ubuntu 26.04.1",
+  "note": "Summary recovered from CI logs; full paired samples in retained artifact. Hosted Node only, not physical RAM or Android evidence.",
+  "configurations": [
+    {
+      "width": 1000,
+      "height": 1000,
+      "cooperative": true,
+      "summary": {
+        "engines": {
+          "float64": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 6.673614999999998,
+            "iqrMs": 0.2227489999999719
+          },
+          "uint32": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 7.1070199999999915,
+            "iqrMs": 0.3541150000000144
+          }
+        },
+        "comparedPixels": 10000000,
+        "mismatchedPixels": 0,
+        "comparedRounds": 10
+      }
+    },
+    {
+      "width": 1000,
+      "height": 1000,
+      "cooperative": false,
+      "summary": {
+        "engines": {
+          "float64": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 6.528731000000022,
+            "iqrMs": 0.07813825000000918
+          },
+          "uint32": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 7.008686499999982,
+            "iqrMs": 0.04452974999999526
+          }
+        },
+        "comparedPixels": 10000000,
+        "mismatchedPixels": 0,
+        "comparedRounds": 10
+      }
+    },
+    {
+      "width": 1500,
+      "height": 2000,
+      "cooperative": true,
+      "summary": {
+        "engines": {
+          "float64": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 19.422946500000023,
+            "iqrMs": 1.5073664999999892
+          },
+          "uint32": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 20.944601999999975,
+            "iqrMs": 1.3400155000000495
+          }
+        },
+        "comparedPixels": 30000000,
+        "mismatchedPixels": 0,
+        "comparedRounds": 10
+      }
+    },
+    {
+      "width": 1500,
+      "height": 2000,
+      "cooperative": false,
+      "summary": {
+        "engines": {
+          "float64": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 19.724732500000187,
+            "iqrMs": 0.6654757499998709
+          },
+          "uint32": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 20.97040600000014,
+            "iqrMs": 0.6893824999998515
+          }
+        },
+        "comparedPixels": 30000000,
+        "mismatchedPixels": 0,
+        "comparedRounds": 10
+      }
+    },
+    {
+      "width": 3072,
+      "height": 4080,
+      "cooperative": true,
+      "summary": {
+        "engines": {
+          "float64": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 85.72676350000006,
+            "iqrMs": 4.113715749999756
+          },
+          "uint32": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 89.92352049999977,
+            "iqrMs": 6.078609250000227
+          }
+        },
+        "comparedPixels": 125337600,
+        "mismatchedPixels": 0,
+        "comparedRounds": 10
+      }
+    },
+    {
+      "width": 3072,
+      "height": 4080,
+      "cooperative": false,
+      "summary": {
+        "engines": {
+          "float64": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 80.60211949999939,
+            "iqrMs": 1.2490637500000048
+          },
+          "uint32": {
+            "completed": 10,
+            "failed": 0,
+            "medianMs": 86.12771049999992,
+            "iqrMs": 5.777072999999291
+          }
+        },
+        "comparedPixels": 125337600,
+        "mismatchedPixels": 0,
+        "comparedRounds": 10
+      }
+    }
+  ],
+  "decision": "Retain Float64 production; Uint32 remains benchmark-only. No mobile validation."
+}

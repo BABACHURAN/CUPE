@@ -1,0 +1,31 @@
+name: CBS integer optimization
+on:
+  push:
+    branches: [dev-cbs]
+    paths:
+      - '.github/workflows/cbs-integer.yml'
+      - 'benchmarks/competitive/integer-*'
+      - 'src/image/sauvola.js'
+      - 'src/core/runtime.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Exactness and allocation tests
+        run: node --test benchmarks/competitive/integer-candidate.test.js
+      - name: Paired optimization experiment
+        run: node benchmarks/competitive/integer-desktop.mjs integer-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cbs-integer-results
+          path: integer-results/
+          if-no-files-found: warn

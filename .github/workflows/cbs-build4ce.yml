@@ -1,0 +1,69 @@
+name: CBS Build 4C–4E research
+on:
+  push:
+    branches: [dev-cbs-build4ce-lab]
+    paths:
+      - '.github/workflows/cbs-build4ce.yml'
+      - 'benchmarks/competitive/build4ce*'
+      - 'benchmarks/competitive/build4c-sauvola.js'
+      - 'benchmarks/competitive/build4d-sauvola.js'
+      - 'benchmarks/competitive/build4e-*'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  correctness:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+  chrome:
+    needs: correctness
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify kernels
+        run: |
+          test "$(git hash-object src/image/sauvola.js)" = cd243092f95c59c65e2abba01eaff81159f10582
+          test "$(git hash-object benchmarks/competitive/build3-frozen-sauvola.js)" = d7a6d6a089abc9eec1d6f4a83caf14e186075bd3
+          test "$(git hash-object benchmarks/competitive/build4c-sauvola.js)" = c6d31ee598192d48c5a26a74f3db3e6b896ec48f
+          test "$(git hash-object benchmarks/competitive/build4d-sauvola.js)" = c26ae02ac50dffa2c9868c34774db548a4ab7f84
+          test "$(git hash-object benchmarks/competitive/build4e-sauvola.js)" = 78f29c42d9747df961f6542fd6dbffc9bdc7cf52
+          test "$(git hash-object benchmarks/competitive/build4e-png.js)" = f6a03934d803608bce979d4ef902a8b99d68a91e
+          node --check benchmarks/competitive/build4ce-chrome.mjs
+      - name: Mobile lab and browser benchmarks
+        run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 >/tmp/b4ce-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          node benchmarks/competitive/build4ce-chrome.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cbs-build4ce-results
+          path: build4ce-results/
+          if-no-files-found: warn
+      - name: Package standalone lab
+        run: |
+          mkdir -p build4ce-package/benchmarks/competitive build4ce-package/src/image build4ce-package/src/core
+          cp -r benchmarks/competitive/build4ce-browser build4ce-package/benchmarks/competitive/
+          cp benchmarks/competitive/{fixtures.js,runner.js,build3-frozen-sauvola.js,build4ce-runner.js,build4c-sauvola.js,build4d-sauvola.js,build4e-sauvola.js,build4e-png.js} build4ce-package/benchmarks/competitive/
+          cp src/image/{sauvola.js,png.js} build4ce-package/src/image/
+          cp src/core/runtime.js build4ce-package/src/core/
+          cp LICENSE build4ce-package/
+          git rev-parse HEAD > build4ce-package/REVISION.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cbs-build4ce-mobile-lab
+          path: build4ce-package/

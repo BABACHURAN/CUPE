@@ -1,0 +1,43 @@
+name: CBS Doxa compatibility
+on:
+  push:
+    branches: [dev-cbs]
+    paths:
+      - '.github/workflows/cbs-doxa.yml'
+      - 'benchmarks/competitive/doxa-*'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: brandonmpetty/Doxa
+          ref: f95c0c04a49287d17f53c7582162ef6278309b6f
+          path: doxa-upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build pinned Doxa binding
+        run: |
+          mkdir -p doxa-build
+          docker pull emscripten/emsdk:4.0.10
+          docker image inspect emscripten/emsdk:4.0.10 --format '{{json .RepoDigests}}' > doxa-build/toolchain-image.json
+          docker run --rm -v "$PWD:/src" emscripten/emsdk:4.0.10 em++ --version > doxa-build/compiler.txt
+          docker run --rm -v "$PWD:/src" emscripten/emsdk:4.0.10 em++ /src/doxa-upstream/Bindings/WebAssembly/DoxaWasm.cpp -std=c++17 -O3 -msimd128 --bind -sMODULARIZE=1 -sEXPORT_ES6=1 -sALLOW_MEMORY_GROWTH=1 "-sEXPORTED_FUNCTIONS=['_malloc','_free']" "-sEXPORTED_RUNTIME_METHODS=['HEAPU8']" -o /src/doxa-build/doxa.mjs
+          cp doxa-upstream/LICENSE doxa-build/LICENSE
+          git -C doxa-upstream rev-parse HEAD > doxa-build/upstream-revision.txt
+          sha256sum doxa-build/doxa.mjs doxa-build/doxa.wasm > doxa-build/SHA256SUMS
+      - name: Small-fixture compatibility gate
+        run: node benchmarks/competitive/doxa-smoke.mjs doxa-build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cbs-doxa-compatibility
+          path: doxa-build/
+          if-no-files-found: warn

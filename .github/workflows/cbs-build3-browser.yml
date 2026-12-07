@@ -1,0 +1,45 @@
+name: CBS Build 3 Android package
+on:
+  push:
+    branches: [dev-cbs-build3-reciprocal]
+    paths:
+      - '.github/workflows/cbs-build3-browser.yml'
+      - 'benchmarks/competitive/build3-browser/**'
+      - 'benchmarks/competitive/build3-browser-*.js'
+      - 'benchmarks/competitive/build3-browser-*.mjs'
+      - 'src/image/sauvola.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Package standalone browser lab
+        run: |
+          mkdir -p cbs-package/benchmarks/competitive/build3-browser cbs-package/src/core cbs-package/src/image
+          cp benchmarks/competitive/build3-browser/{index.html,lab.js,worker.js} cbs-package/benchmarks/competitive/build3-browser/
+          cp benchmarks/competitive/{fixtures.js,runner.js,build3-browser-pair.js,alpha3-frozen-sauvola.js,build21-frozen-sauvola.js} cbs-package/benchmarks/competitive/
+          cp src/core/runtime.js cbs-package/src/core/
+          cp src/image/sauvola.js cbs-package/src/image/
+          test "$(git hash-object cbs-package/benchmarks/competitive/alpha3-frozen-sauvola.js)" = c512c5d43892a06e51851b24bdb4cf94d772b08e
+          test "$(git hash-object cbs-package/benchmarks/competitive/build21-frozen-sauvola.js)" = 483197aab075424dea23d77de6bc23f953b88145
+          test "$(git hash-object cbs-package/src/image/sauvola.js)" = d7a6d6a089abc9eec1d6f4a83caf14e186075bd3
+          cp LICENSE cbs-package/LICENSE-CUPE
+          git rev-parse HEAD > cbs-package/CUPE-REVISION.txt
+          printf '%s\n' 'Run python -m http.server 8080 --bind 127.0.0.1 from the extracted folder.' 'Open http://127.0.0.1:8080/benchmarks/competitive/build3-browser/ in Chrome.' 'Android: adb reverse tcp:8080 tcp:8080 (select correct device if needed).' 'Use production cooperative scheduling, 16 measured pairs and two warmups. Compare both frozen baselines at each resolution. Export JSON.' 'Local server required. No external network, WASM or service worker. Speed and tracked allocation only; no physical PSS measurement.' > cbs-package/START.txt
+      - name: Headless Chrome integration smoke
+        run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory cbs-package > /tmp/cbs-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true; cat /tmp/cbs-http.log' EXIT
+          node benchmarks/competitive/build3-browser-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cbs-build3-android-lab
+          path: cbs-package/
