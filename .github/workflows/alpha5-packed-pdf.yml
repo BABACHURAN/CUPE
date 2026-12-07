@@ -1,0 +1,33 @@
+name: Alpha 5 packed PDF correctness
+on:
+  push:
+    branches: [research-alpha5-packed-pdf]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  correctness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test benchmarks/packed-pdf/writer.test.js
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils python3-pil
+      - run: node benchmarks/packed-pdf/render-fixture.mjs
+      - run: |
+          pdfinfo /tmp/cupe-packed.pdf
+          pdftoppm -r 72 -gray -aa no -aaVector no /tmp/cupe-packed.pdf /tmp/cupe-page
+          /usr/bin/python3 - <<'PY'
+          from PIL import Image
+          import glob
+          files = sorted(glob.glob('/tmp/cupe-page-*.pgm'))
+          assert len(files) == 2
+          for file, (w,h) in zip(files, [(13,7),(257,129)]):
+              im=Image.open(file).convert('L')
+              assert im.size == (w,h), (im.size,w,h)
+              mismatches=sum(im.getpixel((x,y)) != (255 if (x+y)%3==0 else 0) for y in range(h) for x in range(w))
+              assert mismatches == 0, (file,mismatches)
+              print(file, w*h, 'pixels, zero mismatches')
+          PY
