@@ -10,11 +10,11 @@ function delay(ms,signal){return new Promise((resolve,reject)=>{
  const abort=()=>{clearTimeout(timer);signal.removeEventListener('abort',abort);reject(abortReason(signal));};
  signal.addEventListener('abort',abort,{once:true});
 });}
-function task(message,signal,timeout){
+function task(message,signal,timeout,workerUrl=new URL('./large-batch-worker.js',import.meta.url)){
  return new Promise((resolve,reject)=>{
   if(signal.aborted){reject(abortReason(signal));return;}
   let worker;
-  try{worker=new Worker(new URL('./large-batch-worker.js',import.meta.url),{type:'module'});}catch(e){reject(e);return;}
+  try{worker=new Worker(workerUrl,{type:'module'});}catch(e){reject(e);return;}
   let timer,done=false;
   function finish(error,result){
    if(done)return;done=true;clearTimeout(timer);signal.removeEventListener('abort',abort);
@@ -24,13 +24,13 @@ function task(message,signal,timeout){
   const abort=()=>finish(abortReason(signal));
   signal.addEventListener('abort',abort,{once:true});
   worker.onmessage=({data})=>data?.ok===true?finish(null,data.result):finish(Error(data?.error??'worker-error'));
-  worker.onerror=()=>finish(Error('worker-crashed'));
+  worker.onerror=e=>finish(Error('worker-crashed:'+String(e.message??'no-error-detail').slice(0,120)));
   worker.onmessageerror=()=>finish(Error('worker-message-error'));
   timer=setTimeout(()=>finish(Error('batch-watchdog-timeout')),timeout);
   try{worker.postMessage(message);}catch(e){finish(e);}
  });
 }
-export async function compressLargeResearch(source,{mode='all',signal=new AbortController().signal,cooldownMs=0,onProgress=()=>{},onStage=()=>{}}={}){
+export async function compressLargeResearch(source,{mode='all',workerUrl,signal=new AbortController().signal,cooldownMs=0,onProgress=()=>{},onStage=()=>{}}={}){
  if(!(source instanceof Blob)||source.size<1)throw new TypeError('Expected nonempty PDF Blob');
  if(!['baseline','mono','resize','dedup','exact','all'].includes(mode))throw Error('research-mode');
  if(![0,500,1000,2000].includes(cooldownMs))throw new RangeError('Unsupported cooldown');
@@ -57,7 +57,7 @@ export async function compressLargeResearch(source,{mode='all',signal=new AbortC
   const deadline=()=>Math.max(1,Math.min(abpLimits.batchTimeoutMs,abpLimits.timeoutMs-(performance.now()-started)));
   while(count===null||startPage<count){
    check();onStage({stage:'batch-start',page:startPage,total:count??0});
-   const r=await task({kind:'batch',source,fileHandle,startPage,position,maxBatchPages:abpLimits.maxBatchPages,maxBatchBytes:abpLimits.maxBatchBytes,budget,mode,dedupIndex},signal,deadline());check();
+   const r=await task({kind:'batch',source,fileHandle,startPage,position,maxBatchPages:abpLimits.maxBatchPages,maxBatchBytes:abpLimits.maxBatchBytes,budget,mode,dedupIndex},signal,deadline(),workerUrl);check();
    if(!r||r.startPage!==startPage||!Number.isSafeInteger(r.count)||r.count<1||r.count>abpLimits.pages||(count!==null&&count!==r.count)||!Number.isSafeInteger(r.endPage)||r.endPage<=startPage||r.endPage>r.count||r.endPage-startPage>abpLimits.maxBatchPages||!Number.isSafeInteger(r.position)||r.position<=position||r.position>=source.size||!Number.isSafeInteger(r.batchBytes)||r.batchBytes>abpLimits.maxBatchBytes)throw Error('invalid-batch-result');
    count=r.count;
    const expected=3*(r.endPage-startPage)+(startPage===0?2:0);
