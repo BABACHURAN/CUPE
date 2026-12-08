@@ -1,0 +1,2 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {probeCanonical,compressUnified} from '../src/pdf/v6/engine.js';
+test('noncanonical and invalid inputs retain without parser',async()=>{const b=new Blob(['%PDF-1.7\nnot canonical']);assert.equal(await probeCanonical(b),false);const r=await compressUnified(b,{route:'canonical'});assert.equal(r.blob,b);assert.equal(r.report.reason,'unsupported-canonical');});

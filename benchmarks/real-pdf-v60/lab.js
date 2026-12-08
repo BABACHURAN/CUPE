@@ -1,0 +1,15 @@
+import {compressUnified,preparePinnedEngine} from '../../src/pdf/v6/engine.js';
+import {createMemoryMonitor} from '../codec-suite-v34/memory.js';
+const $=id=>document.getElementById(id);let assets=null,busy=false,controller=null,result=null,report=null,urls=[];
+const status=s=>$('status').textContent=s;
+function sync(){$('setup').disabled=busy||!!assets||!!result;$('run').disabled=busy||!!result||!$('file').files.length;$('cancel').disabled=!busy;for(const id of ['file','profile','route','large'])$(id).disabled=busy||!!result;$('pdf').disabled=busy||!result||result.report.selected==='original';$('report').disabled=busy||!report;$('clear').disabled=busy||!result;}
+function download(blob,name){const u=URL.createObjectURL(blob);urls.push(u);const a=document.createElement('a');a.href=u;a.download=name;a.click();}
+$('setup').onclick=async()=>{busy=true;controller=new AbortController();sync();try{assets=await preparePinnedEngine({signal:controller.signal,onProgress:e=>status(e.stage)});status('Engine ready. Select a PDF.');}catch(e){status(String(e.message??e));}finally{busy=false;controller=null;sync();}};
+$('file').onchange=()=>{report=null;$('result').textContent='';sync();};$('cancel').onclick=()=>controller?.abort();
+$('clear').onclick=async()=>{busy=true;sync();try{for(const u of urls)URL.revokeObjectURL(u);urls=[];if(await result?.release?.()===false)throw Error('Temporary output cleanup failed');result=null;status('Temporary output released.');}catch(e){status(String(e.message??e));}finally{busy=false;sync();}};
+$('pdf').onclick=()=>result&&download(result.blob,'cupe-v60-candidate.pdf');$('report').onclick=()=>report&&download(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),'cupe-v60-'+Date.now()+'.json');
+$('run').onclick=async()=>{const f=$('file').files[0];if(busy||result||!f)return;busy=true;controller=new AbortController();const signal=controller.signal,monitor=createMemoryMonitor($('memory'));monitor.start();sync();report={status:'running'};$('progress').value=0;
+ try{const r=await compressUnified(f,{assets,profile:$('profile').value,route:$('route').value,allowLarge:$('large').checked,signal,onProgress:e=>{monitor.mark(e.stage);status(e.stage+(e.total?' '+e.page+'/'+e.total:''));if(e.total)$('progress').value=100*e.page/e.total;}});report=r.report;if(report.selected!=='original')result=r;else await r.release();status(report.selected==='original'?'Original retained: '+report.reason:'Candidate ready. Verify before replacing the original.');$('progress').value=100;
+ }catch(e){report={revision:'alpha6-v60-r1',sourceBytes:f.size,selected:'original',outputBytes:f.size,status:signal.aborted?'cancelled':'failed',reason:String(e.message??e)};status(report.status+': '+report.reason);}
+ finally{report.memory=monitor.stop();$('result').textContent=JSON.stringify({status:report.status,route:report.route,profile:report.profile,selected:report.selected,sourceBytes:report.sourceBytes,outputBytes:report.outputBytes,reason:report.reason,wallMs:report.wallMs},null,2);busy=false;controller=null;sync();}};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});sync();
