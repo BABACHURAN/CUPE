@@ -1,0 +1,2 @@
+# V5.9 combined research snapshot r2
+Source f099ece9a041c797966a7fe8ea5ab278cb391681. Canonical tournament 48057493625 and 48057901295 passed. General monochrome 48059118741 passed. Five-page controlled fax/raw/Flate/ASCII85 fixture rendered identically at 100 and 150 DPI in two independent renderers; NASA reference exact. Canonical input cap 1100 MiB applies only to strict syntax, not arbitrary PDFs. Physical phone validation pending. V6.0 integration under independent test. Previous r1 retained.
