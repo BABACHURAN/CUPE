@@ -15,7 +15,7 @@ self.onmessage=async({data:m})=>{
   let args,out;
   if(m.phase==='inspect'){args=['--json','--json-stream-data=none','/source/in.pdf','/info.json'];out='/info.json';}
   else if(m.phase==='compress'){args=['--compress-streams=y','--decode-level=generalized','--recompress-flate','--compression-level=9','--object-streams=generate','/source/in.pdf','/out.pdf'];out='/out.pdf';}
-  else if(m.phase==='extract'){if(!/^obj:[1-9][0-9]* 0 R$/.test(m.objectId))throw Error('object-id');args=['--json-output=2','--json-stream-data=inline','--decode-level=none','--json-object='+m.objectId.split(' ')[0].slice(4),'/source/in.pdf','/info.json'];out='/info.json';}
+  else if(m.phase==='extract'){const ids=m.objectIds??[m.objectId];if(!Array.isArray(ids)||ids.length<1||ids.length>4||new Set(ids).size!==ids.length||ids.some(id=>typeof id!=='string'||!/^obj:[1-9][0-9]* 0 R$/.test(id)))throw Error('object-id');args=['--json-output=2','--json-stream-data=inline','--decode-level=none',...ids.map(id=>'--json-object='+id.split(' ')[0].slice(4)),'/source/in.pdf','/info.json'];out='/info.json';}
   else if(m.phase==='patch'){if(typeof m.patch!=='string'||m.patch.length>8*1048576)throw Error('patch-budget');q.FS.writeFile('/patch.json',new TextEncoder().encode(m.patch));args=['--update-from-json=/patch.json','--min-version=1.4','--stream-data=preserve','--object-streams=generate','/source/in.pdf','/out.pdf'];out='/out.pdf';}
   else if(m.phase==='check'){args=['--check','/source/in.pdf'];}
   else throw Error('invalid-phase');

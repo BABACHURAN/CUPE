@@ -1,3 +1,4 @@
+import {planExtractionBatches} from '../../src/pdf/v5/extraction-plan.js';
 import {hashBlob} from '../../src/pdf/v5/blob-sha256.js';
 import {eligibleImages,makePatch,sameCustomInventory} from '../../src/pdf/v5/embedded.js';
 import {inspectPdfJson,sameInventory} from '../../src/pdf/v5/inspect.js';
@@ -30,7 +31,7 @@ $('setup').onclick=async()=>{busy=true;controller=new AbortController();sync();t
 $('file').onchange=()=>{output=null;report=null;sync();};
 $('run').onclick=async()=>{const file=$('file').files[0];if(busy||!assets||!file)return;output=null;report=null;const limit=getLimit();if(file.size<5||file.size>limit){status('Input exceeds the '+limit/MiB+' MiB research cap.');return;}
  busy=true;controller=new AbortController();const signal=controller.signal,start=performance.now(),monitor=createMemoryMonitor($('memory'));monitor.start();const deadline=setTimeout(()=>controller?.abort(new DOMException('Research job deadline','AbortError')),300000);sync();
- report={revision:'alpha6-v5-real-pdf-build4',sourceTransport:'hybrid-size-admission',largeOptIn:$('large').checked,inputCapBytes:limit,profile:$('profile').value,custom:{decisions:[]},device:{deviceMemoryGiB:dm,logicalCores:navigator.hardwareConcurrency??null},source:{bytes:file.size,sha256:null},stages:[],status:'running',selected:'original',outputBytes:file.size,quality:'independent-render-not-run'};
+ report={revision:'alpha6-v5-real-pdf-build4-batch1',sourceTransport:'hybrid-size-admission',largeOptIn:$('large').checked,inputCapBytes:limit,profile:$('profile').value,custom:{decisions:[]},device:{deviceMemoryGiB:dm,logicalCores:navigator.hardwareConcurrency??null},source:{bytes:file.size,sha256:null},stages:[],status:'running',selected:'original',outputBytes:file.size,quality:'independent-render-not-run'};
  const run=async(phase,b,label,extra={})=>{monitor.mark(label);status(label);const r=await worker(phase,b,signal,extra);report.stages.push({phase:label,...r.metrics});return r;};
  const inspectRaw=async(b,label)=>JSON.parse(new TextDecoder().decode((await run('inspect',b,label)).result));
  const inspect=async(b,label)=>inspectPdfJson(await inspectRaw(b,label),{large:b.size>16*MiB});
@@ -57,8 +58,17 @@ $('run').onclick=async()=>{const file=$('file').files[0];if(busy||!assets||!file
    report.reference={selected:report.selected,outputBytes:report.outputBytes,reason:report.reason??report.referenceError??null};
    const selection=eligibleImages(originalJson,{guarded:report.profile!=='exact'});report.custom={...selection,images:undefined,decisions:[],limits:{maxImages:8,maxDecodedImageBytes:8*MiB,maxPatchChars:7*MiB}};
    const objects={};let patchBytes=0,header=null;
-   for(const spec of selection.images){signal.throwIfAborted();try{
-     const extracted=JSON.parse(new TextDecoder().decode((await run('extract',file,'Extract '+spec.id,{objectId:spec.id})).result));
+   const batches=planExtractionBatches(selection.images,{maxImages:dm&&dm>=4?4:2,maxDecodedBytes:(dm&&dm>=4?4:2)*MiB});
+   report.custom.extraction={plannedBatches:batches.map(b=>b.map(x=>x.id)),calls:0,fallbacks:0};
+   const extract=async ids=>{report.custom.extraction.calls++;return JSON.parse(new TextDecoder().decode((await run('extract',file,'Extract '+ids.length+' image(s)',{objectIds:ids})).result));};
+   for(const batch of batches){
+    signal.throwIfAborted();let bundle=null;
+    try{bundle=await extract(batch.map(x=>x.id));}catch(e){signal.throwIfAborted();report.custom.extraction.fallbacks++;}
+    for(const spec of batch){signal.throwIfAborted();try{
+     const data=bundle?.qpdf?.[1]?.[spec.id];
+     // Transfer just the current image to its fresh worker, not the entire batch.
+     const extracted=data?{qpdf:[bundle.qpdf[0],{[spec.id]:data}]}:await extract([spec.id]);
+     if(data)delete bundle.qpdf[1][spec.id];
      monitor.mark('CUPE image '+spec.id);status('CUPE image '+spec.id);const r=await encode(spec,extracted);
      if(!r.ok){report.custom.decisions.push({id:spec.id,selected:'original',reason:r.error});continue;}
      if(r.object){
@@ -66,6 +76,8 @@ $('run').onclick=async()=>{const file=$('file').files[0];if(busy||!assets||!file
      }
      report.custom.decisions.push(r.decision);
     }catch(e){signal.throwIfAborted();report.custom.decisions.push({id:spec.id,selected:'original',reason:String(e.message??e).slice(0,120)});}
+    }
+    bundle=null;
    }
    if(header&&Object.keys(objects).length){try{
      const result=await run('patch',file,'Write CUPE candidate',{patch:JSON.stringify(makePatch(header,objects))}),custom=new Blob([result.result],{type:'application/pdf'});

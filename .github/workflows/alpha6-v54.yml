@@ -162,6 +162,7 @@ jobs:
              if(r.custom?.decisions?.some(d=>d.selected==='erl-mrc'))failures.push('Quarantined Form selected');
              if(r.source.sha256!==createHash('sha256').update(await readFile('/tmp/evidence/'+id+'.pdf')).digest('hex'))failures.push(stem+': source hash mismatch');
              if(r.stages.some(s=>s.sourceTransport!==(s.sourceBytes<=16*1048576?'memfs-buffer':'workerfs-blob')))failures.push(stem+': Blob transport not reported');
+             if(id==='derived'&&(r.custom?.extraction?.calls!==1||r.custom?.extraction?.fallbacks!==0))failures.push(stem+': expected one extraction for two images: '+JSON.stringify(r.custom?.extraction));
              if(id==='derived'&&mode==='guarded'&&!r.custom?.decisions?.some(d=>d.attempts?.some(a=>a.codec==='eltc-e2'&&a.metrics?.changedSamples>0)))failures.push(stem+': ELTC not exercised');
              if(r.selected!=='original')await dl('#pdf',stem+'-candidate.pdf');
             }
