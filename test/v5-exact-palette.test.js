@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {exactPalette} from '../src/pdf/v5/exact-palette.js';
+test('odd-width row padding and arbitrary grayscale tones roundtrip',()=>{const a=Uint8Array.from({length:13*17},(_,i)=>[15,64,218,242][i%4]);const p=exactPalette(a,13,17,1);assert.equal(p.bits,2);assert.equal(p.stride,4);assert.equal(p.packed.length,68);assert.deepEqual([...p.palette],[15,64,218,242]);});
+test('exact RGB palette and >256 color rejection',()=>{const a=Uint8Array.from({length:15*3},(_,i)=>i%6);assert.equal(exactPalette(a,5,3,3).bits,1);const b=new Uint8Array(257*3);for(let i=0;i<257;i++){b[i*3]=i&255;b[i*3+1]=i>>8;}assert.equal(exactPalette(b,257,1,3),null);});

@@ -1,4 +1,4 @@
-import {eligibleImages,makePatch} from '../../src/pdf/v5/embedded.js';
+import {eligibleImages,makePatch,sameCustomInventory} from '../../src/pdf/v5/embedded.js';
 import {inspectPdfJson,sameInventory} from '../../src/pdf/v5/inspect.js';
 import {createMemoryMonitor} from '../codec-suite-v34/memory.js';
 import {samples} from './samples.js';
@@ -40,6 +40,7 @@ $('run').onclick=async()=>{const file=$('file').files[0];if(busy||!assets||!file
   if(a.protectedFeatures.length){report.reason='protected-or-complex-features';}
   else{
    await run('check',file,'Check original structure');
+   try{
    const r=await run('compress',file,'Recompress PDF streams (QPDF reference baseline)');
    const candidate=new Blob([r.result],{type:'application/pdf'});
    if(candidate.size>=file.size)report.reason='not-smaller';
@@ -48,7 +49,9 @@ $('run').onclick=async()=>{const file=$('file').files[0];if(busy||!assets||!file
     if(!sameInventory(a,b))report.reason='inventory-mismatch';
     else{await run('check',candidate,'Check candidate structure');signal.throwIfAborted();output=candidate;report.selected='qpdf-reference-candidate';report.outputBytes=candidate.size;report.outputSha256=await hash(await candidate.arrayBuffer());report.reason='smaller-structural-candidate';}
    }
-   const selection=eligibleImages(originalJson,{guarded:report.profile==='guarded'});report.custom={...selection,images:undefined,decisions:[]};
+   }catch(e){signal.throwIfAborted();report.referenceError=String(e.message??e).slice(0,120);}
+   report.reference={selected:report.selected,outputBytes:report.outputBytes,reason:report.reason??report.referenceError??null};
+   const selection=eligibleImages(originalJson,{guarded:report.profile==='guarded'});report.custom={...selection,images:undefined,decisions:[],limits:{maxImages:8,maxDecodedImageBytes:8*MiB,maxPatchChars:7*MiB}};
    const objects={};let patchBytes=0,header=null;
    for(const spec of selection.images){signal.throwIfAborted();try{
      const extracted=JSON.parse(new TextDecoder().decode((await run('extract',file,'Extract '+spec.id,{objectId:spec.id})).result));
@@ -62,13 +65,13 @@ $('run').onclick=async()=>{const file=$('file').files[0];if(busy||!assets||!file
      const result=await run('patch',file,'Write CUPE candidate',{patch:JSON.stringify(makePatch(header,objects))}),custom=new Blob([result.result],{type:'application/pdf'});
      report.custom.candidateBytes=custom.size;
      if(custom.size<(output?.size??file.size)){
-      const b=await inspect(custom,'Inspect CUPE candidate');if(!sameInventory(a,b))report.custom.reason='inventory-mismatch';
+      const b=await inspect(custom,'Inspect CUPE candidate');if(!sameCustomInventory(a,b))report.custom.reason='inventory-mismatch';
       else{await run('check',custom,'Check CUPE structure');output=custom;report.selected='cupe-embedded-candidate';report.outputBytes=custom.size;report.outputSha256=await hash(await custom.arrayBuffer());report.candidateInventory=b;report.reason='smaller-structural-candidate';report.custom.reason='selected';}
      }else report.custom.reason='reference-or-original-smaller';
     }catch(e){signal.throwIfAborted();report.custom.reason=String(e.message??e).slice(0,120);}
    }else report.custom.reason='no-image-replacement';
   }
-  report.status='complete';status(report.selected==='original'?'Original retained: '+report.reason:'Smaller candidate: '+report.outputBytes+' bytes. Independent visual verification still required.');
+  report.status='complete';report.reason??='original-retained';status(report.selected==='original'?'Original retained: '+report.reason:'Smaller candidate: '+report.outputBytes+' bytes. Independent visual verification still required.');
  }catch(e){output=null;report.selected='original';report.outputBytes=file.size;report.status=signal.aborted?'cancelled':'failed';report.reason=String(e.message??e).slice(0,180);status(report.status+': '+report.reason+' — original retained.');}
  finally{report.wallMs=performance.now()-start;report.memory=monitor.stop();busy=false;controller=null;$('result').textContent=JSON.stringify({status:report.status,selected:report.selected,reason:report.reason,sourceBytes:report.source.bytes,outputBytes:report.outputBytes,pages:report.source.inventory?.pageCount??null,filters:report.source.inventory?.filters??null,wallMs:Math.round(report.wallMs)},null,2);sync();}
 };

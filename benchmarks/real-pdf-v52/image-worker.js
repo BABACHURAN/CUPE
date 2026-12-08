@@ -1,4 +1,6 @@
 import {coalesceTones,deflateVerified,edgeToneLimits} from '../../src/pdf/v5/edge-tone.js';
+import {exactPalette} from '../../src/pdf/v5/exact-palette.js';
+import {segmentMrc} from '../../src/pdf/v4/mrc.js';
 import {sameImageDict} from '../../src/pdf/v5/embedded.js';
 const MiB=1048576;
 const b64=a=>{let s='';for(let i=0;i<a.length;i+=16384)s+=String.fromCharCode(...a.subarray(i,i+16384));return btoa(s);};
@@ -11,13 +13,17 @@ self.onmessage=async({data:m})=>{
  const {spec,extracted,guarded}=m,stream=extracted?.qpdf?.[1]?.[spec.id]?.stream;if(!stream||!sameImageDict(spec.dict,stream.dict))throw Error('object-dictionary-mismatch');
  const encoded=from64(stream.data),{w,h,c,filter}=spec,n=w*h*c;let raw;
  if(filter==='/FlateDecode')raw=await inflate(encoded,n);else if(filter==='/DCTDecode'){if(!guarded)throw Error('jpeg-opt-in');raw=await decodeJpeg(encoded,w,h,c);}else{if(encoded.length!==n)throw Error('raw-length');raw=encoded;}
- let best=null,attempts=[];
- const consider=async (pixels,codec,metrics)=>{const z=await deflateVerified(pixels);attempts.push({codec,bytes:z.size,metrics});if(z.size+128<Math.min(encoded.length,best?.blob.size??Infinity))best={blob:z,codec,metrics};};
- await consider(raw,'exact-flate',{exact:filter!=='/DCTDecode'});
+ let best=null,attempts=[];const dict={...stream.dict,'/Filter':'/FlateDecode'};delete dict['/Length'];
+ const offer=(blob,codec,metrics,d,cost)=>{attempts.push({codec,bytes:blob.size,estimatedCost:cost,metrics});if(cost+128<encoded.length&&cost<(best?.cost??Infinity))best={blob,codec,metrics,dict:d,cost};};
+ const consider=async(pixels,codec,metrics)=>{const z=await deflateVerified(pixels);offer(z,codec,metrics,dict,z.size);};
+ const palette=async(pixels,label,metrics)=>{if(dict['/Interpolate']===true)return;const p=exactPalette(pixels,w,h,c);if(!p)return;const z=await deflateVerified(p.packed),lookup=Array.from(p.palette,v=>v.toString(16).padStart(2,'0')).join('');const d={...dict,'/BitsPerComponent':p.bits,'/ColorSpace':['/Indexed',c===1?'/DeviceGray':'/DeviceRGB',p.colors-1,'b:'+lookup]};offer(z,label,{...metrics,paletteColors:p.colors,paletteBits:p.bits,explicitPaletteArrays:p.explicitArrayBytes},d,z.size+lookup.length+64);};
+ await consider(raw,'exact-flate',{exact:filter!=='/DCTDecode'});await palette(raw,'exact-palette',{exact:filter!=='/DCTDecode'});
  // ELTC only with explicit opt-in. Avoid multi-attempt work when all samples are locked.
- if(guarded){const r=coalesceTones(raw,w,h,c,{error:2});if(r.metrics.changedSamples)await consider(r.pixels,'eltc-e2',r.metrics);else attempts.push({codec:'eltc-e2',reason:'no-unlocked-tone-change',metrics:r.metrics});}
+ if(guarded){const r=coalesceTones(raw,w,h,c,{error:2});if(r.metrics.changedSamples){await consider(r.pixels,'eltc-e2',r.metrics);await palette(r.pixels,'eltc-palette-e2',r.metrics);}else attempts.push({codec:'eltc-e2',reason:'no-unlocked-tone-change',metrics:r.metrics});}
+ // V5.3 feasibility only: real decoded image, not yet embedded into the original PDF.
+ if(guarded&&c===1&&w%2===0&&h%2===0){const mr=await segmentMrc(new Blob([raw]),w,h);if(mr.reason)attempts.push({codec:'mrc-feasibility',reason:mr.reason});else{const {background,foreground,...metrics}=mr;attempts.push({codec:'mrc-feasibility',bytes:background.byteLength+foreground.byteLength,metrics,reason:'layer-streams-only-not-selected'});}}
  if(!best){postMessage({ok:true,decision:{id:spec.id,selected:'original',sourceBytes:encoded.length,attempts}});return;}
- const dict={...stream.dict,'/Filter':'/FlateDecode'};delete dict['/Length'];const z=new Uint8Array(await best.blob.arrayBuffer());
- postMessage({ok:true,object:{stream:{dict,data:b64(z)}},header:extracted.qpdf[0],decision:{id:spec.id,selected:best.codec,sourceBytes:encoded.length,outputBytes:z.length,exact:best.codec==='exact-flate'&&filter!=='/DCTDecode',attempts}});
+ const z=new Uint8Array(await best.blob.arrayBuffer());
+ postMessage({ok:true,object:{stream:{dict:best.dict,data:b64(z)}},header:extracted.qpdf[0],decision:{id:spec.id,selected:best.codec,sourceBytes:encoded.length,outputBytes:z.length,exact:best.codec.startsWith('exact-')&&filter!=='/DCTDecode',attempts}});
  }catch(e){postMessage({ok:false,error:String(e.message??e).slice(0,120)});}
 };
