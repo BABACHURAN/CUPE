@@ -1,0 +1,2 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {fingerprint,sameBlob} from '../src/pdf/v5/dedup.js';
+test('fingerprint collisions require full comparison',async()=>{const a=new Uint8Array(1048576),b=a.slice();b[123456]=1;assert.equal(await fingerprint(new Blob([a]),'x'),await fingerprint(new Blob([b]),'x'));assert.equal(await sameBlob(new Blob([a]),new Blob([b])),false);assert.equal(await sameBlob(new Blob([a]),new Blob([a])),true);});
