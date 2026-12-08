@@ -1,0 +1,103 @@
+name: Alpha 6 V5 real PDF reference validation
+on:
+  push:
+    branches: [research-alpha6-unified-compression]
+    paths: ['.github/workflows/alpha6-v5-real.yml','src/pdf/v5/**','benchmarks/real-pdf-v5/**','test/v5-inspect.test.js']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-pdf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install browser and validators
+        run: |
+          set -euo pipefail
+          node --test test/v5-inspect.test.js
+          sudo apt-get update
+          sudo apt-get install -y qpdf poppler-utils
+          mkdir -p /tmp/evidence
+          cd benchmarks/large-pdf
+          base=https://raw.githubusercontent.com/BABACHURAN/chirags-toolbox/5624c662bf3d7289bf19c4ed0b282301d2525ed2
+          curl -fsSL "$base/package.json" -o package.json
+          curl -fsSL "$base/package-lock.json" -o package-lock.json
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Fetch unchanged publisher originals
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 2 --max-time 120 --max-filesize 16777216 'https://www.nasa.gov/wp-content/uploads/static/history/alsj/a11/a11-fltplan1.pdf' -o /tmp/evidence/nasa.pdf
+          curl --fail --location --retry 2 --max-time 120 --max-filesize 16777216 'https://pubs.usgs.gov/fs/2015/3057/pdf/fs20153057.pdf' -o /tmp/evidence/usgs.pdf
+          sha256sum /tmp/evidence/*.pdf
+          pdfinfo /tmp/evidence/nasa.pdf
+          pdfinfo /tmp/evidence/usgs.pdf
+      - name: Run local browser lab
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8080 --bind 127.0.0.1 >/tmp/server.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/benchmarks/real-pdf-v5/ >/dev/null && break; sleep 1; done
+          cat > benchmarks/large-pdf/v5-smoke.mjs <<'JS'
+          import {chromium} from '@playwright/test';
+          import {readFile} from 'node:fs/promises';
+          import assert from 'node:assert/strict';
+          const browser=await chromium.launch({headless:true});
+          try{
+            const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
+            await page.addInitScript(()=>Object.defineProperty(navigator,'deviceMemory',{get:()=>4,configurable:true}));
+            page.on('pageerror',e=>console.log('PAGEERROR',String(e)));
+            await page.goto('http://127.0.0.1:8080/benchmarks/real-pdf-v5/');
+            await page.locator('#setup').click();
+            await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Engine ready'),null,{timeout:90000});
+            await page.context().setOffline(true);
+            for(const id of ['nasa','usgs']){
+              await page.locator('#file').setInputFiles('/tmp/evidence/'+id+'.pdf');
+              await page.locator('#run').click();
+              await page.waitForFunction(()=>!document.querySelector('#report').disabled,null,{timeout:240000});
+              const dl=async(sel,name)=>{const p=page.waitForEvent('download');await page.locator(sel).click();await(await p).saveAs('/tmp/evidence/'+name);};
+              await dl('#report',id+'.json');
+              const report=JSON.parse(await readFile('/tmp/evidence/'+id+'.json','utf8'));
+              console.log('V5_REAL_RESULT '+JSON.stringify({id,status:report.status,selected:report.selected,reason:report.reason,source:report.source.bytes,output:report.outputBytes,pages:report.source.inventory?.pageCount,filters:report.source.inventory?.filters,wallMs:report.wallMs}));
+              assert.equal(report.status,'complete',JSON.stringify(report));
+              assert.ok(report.source.inventory.pageCount>0);
+              if(report.selected==='qpdf-reference-candidate')await dl('#pdf',id+'-candidate.pdf');
+            }
+          }finally{await browser.close();}
+          JS
+          node benchmarks/large-pdf/v5-smoke.mjs
+      - name: Independent page and text checks for every candidate
+        run: |
+          set -euo pipefail
+          python -m pip install pymupdf==1.26.5 pypdfium2==4.30.0
+          python - <<'PY'
+          import pathlib,subprocess,fitz,pypdfium2 as p
+          root=pathlib.Path('/tmp/evidence')
+          for candidate in root.glob('*-candidate.pdf'):
+              original=root/(candidate.stem.replace('-candidate','')+'.pdf')
+              subprocess.run(['qpdf','--check',str(candidate)],check=True)
+              a=fitz.open(original);b=fitz.open(candidate)
+              assert len(a)==len(b)
+              for x,y in zip(a,b):
+                  assert x.get_text()==y.get_text()
+                  assert x.rect==y.rect
+                  assert x.get_pixmap(dpi=100).samples==y.get_pixmap(dpi=100).samples
+              c=p.PdfDocument(original);d=p.PdfDocument(candidate)
+              assert len(c)==len(d)
+              for i in range(len(c)):
+                  x=c[i];y=d[i];r=x.render(scale=100/72);s=y.render(scale=100/72)
+                  assert r.to_pil().tobytes()==s.to_pil().tobytes()
+                  r.close();s.close();x.close();y.close()
+              c.close();d.close();a.close();b.close()
+              print('V5_EXTERNAL_PARITY_PASS',candidate.name)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v5-real-reports
+          path: /tmp/evidence/*.json
