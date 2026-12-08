@@ -1,0 +1,26 @@
+// Fresh classic worker for each phase. Reuse pinned QPDF WASM from Toolbox.
+// No network in worker; engine bytes supplied by main after SHA-256 verification.
+self.onmessage=async({data:m})=>{
+ let url,wasmUrl,q;const start=performance.now(),lines=[];let logBytes=0;
+ const log=(...s)=>{const t=s.map(String).join(' ');logBytes+=t.length;if(logBytes<=4096)lines.push(t);};
+ try{
+  console.log=console.error=log;url=URL.createObjectURL(new Blob([m.js],{type:'text/javascript'}));importScripts(url);
+  if(typeof Module!=='function')throw Error('qpdf-module');
+  // This pinned Emscripten build does not support wasmBinary. Its locateFile hook is supported.
+  wasmUrl=URL.createObjectURL(new Blob([m.wasm],{type:'application/wasm'}));
+  q=await Module({locateFile:path=>{if(path!=='qpdf.wasm')throw Error('unexpected-engine-asset');return wasmUrl;}});
+  q.FS.writeFile('/in.pdf',new Uint8Array(m.input));
+  let args,out;
+  if(m.phase==='inspect'){args=['--json','--json-stream-data=none','/in.pdf','/info.json'];out='/info.json';}
+  else if(m.phase==='compress'){args=['--compress-streams=y','--decode-level=generalized','--recompress-flate','--compression-level=9','--object-streams=generate','/in.pdf','/out.pdf'];out='/out.pdf';}
+  else if(m.phase==='check'){args=['--check','/in.pdf'];}
+  else throw Error('invalid-phase');
+  let code=0;try{const r=q.callMain(args);if(typeof r==='number')code=r;}catch(e){code=typeof e?.status==='number'?e.status:1;}
+  if(code!==0)throw Error('qpdf-exit-'+code);
+  let result=null;if(out){const bytes=q.FS.readFile(out);const limit=m.phase==='inspect'?4*1048576:m.input.byteLength;if(bytes.length<1||bytes.length>limit)throw Error('result-budget');result=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);}
+  const wasmLinearBytes=q.HEAPU8?.buffer?.byteLength??null;
+  const metrics={elapsedMs:performance.now()-start,wasmLinearBytes,workerHeapBytes:performance.memory?.usedJSHeapSize??null};
+  postMessage({ok:true,result,metrics},result?[result]:[]);
+ }catch(e){postMessage({ok:false,error:String(e?.message??e).slice(0,180)});}
+ finally{if(url)URL.revokeObjectURL(url);if(wasmUrl)URL.revokeObjectURL(wasmUrl);}
+};
