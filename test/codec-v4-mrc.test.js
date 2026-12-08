@@ -1,0 +1,4 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {segmentMrc} from '../src/pdf/v4/mrc.js';
+test('aligned clean grayscale thin marks accepted, 2-row fallback supported',async()=>{for(const h of [32,34]){const w=32,a=new Uint8Array(w*h).fill(232);for(let y=1;y<h;y+=8)for(let x=5;x<27;x++)a[y*w+x]=20;const r=await segmentMrc(new Blob([a]),w,h);assert.ok(r.background);assert.equal(r.maxError,0);assert.equal(r.blockSize,h%4===0?4:2);}});
+test('faint lines must not be erased by MRC',async()=>{const w=32,h=32,a=new Uint8Array(w*h).fill(232);a.fill(20,w+5,w+27);a.fill(210,10*w+5,10*w+27);const r=await segmentMrc(new Blob([a]),w,h);assert.equal(r.reason,'pixel-error');});
+test('ambiguous gray tones rejected',async()=>{const r=await segmentMrc(new Blob([new Uint8Array(64).fill(128)]),8,8);assert.equal(r.reason,'ambiguous-tone');});

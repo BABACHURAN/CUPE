@@ -1,0 +1,120 @@
+name: Alpha 6 V3 V4 paired mobile MRC and memory lab
+on:
+  push:
+    branches: [research-alpha6-unified-compression]
+    paths: ['.github/workflows/alpha6-codec-v34.yml','src/pdf/v4/**','benchmarks/codec-suite-v34/**','test/codec-v4-mrc.test.js']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {pattern: noise, size: 1024}
+          - {pattern: smooth, size: 1024}
+          - {pattern: binary, size: 1024}
+          - {pattern: faint, size: 1024}
+          - {pattern: clean, size: 1024}
+          - {pattern: faint, size: 2660}
+          - {pattern: clean, size: 2660}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned validators and harness
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/evidence
+          python -m pip install Pillow==11.3.0 pypdfium2==4.30.0 numpy==2.2.6 scikit-image==0.25.2
+          sudo apt-get update
+          sudo apt-get install -y qpdf poppler-utils mupdf-tools
+          cd benchmarks/large-pdf
+          base=https://raw.githubusercontent.com/BABACHURAN/chirags-toolbox/5624c662bf3d7289bf19c4ed0b282301d2525ed2
+          curl -fsSL "$base/package.json" -o package.json
+          curl -fsSL "$base/package-lock.json" -o package-lock.json
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Run browser suite and exact parity gates
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8080 --bind 127.0.0.1 >/tmp/server.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/benchmarks/codec-suite/ >/dev/null && break; sleep 1; done
+          cat > benchmarks/large-pdf/codec-suite-smoke.mjs <<'JS'
+          import {chromium} from '@playwright/test';
+          import assert from 'node:assert/strict';
+          import {mkdir,readFile} from 'node:fs/promises';
+          const browser=await chromium.launch({headless:true});
+          try{
+            for(const version of ['v3','v4']){
+              const pattern=process.env.PATTERN;
+              const lab='codec-suite-v34';
+              const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,acceptDownloads:true});
+              await page.addInitScript(()=>Object.defineProperty(navigator,'deviceMemory',{get:()=>4,configurable:true}));
+              const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+              page.on('dialog',d=>d.accept());
+              await page.goto('http://127.0.0.1:8080/benchmarks/'+lab+'/');
+              await page.waitForFunction(()=>!document.querySelector('#run').disabled);
+              await page.locator('#pattern').selectOption(pattern);
+              await page.locator('#engine').selectOption(version);
+              if(process.env.SIZE==='2660'){
+                await page.locator('#mode').selectOption('adaptive-lossless');await page.locator('#run').click();
+                await page.waitForFunction(()=>!document.querySelector('#report').disabled,null,{timeout:240000});
+                assert.equal(await page.locator('#status').textContent(),'Complete. Download JSON and selected PDFs, then release session files.');
+                await page.locator('#clear').click();await page.waitForFunction(()=>!document.querySelector('#run').disabled);
+                await page.locator('#size').selectOption('2660');await page.locator('#mode').selectOption('all');
+              }
+              await page.locator('#run').click();
+              await page.waitForFunction(()=>!document.querySelector('#report').disabled,null,{timeout:240000});
+              const folder='/tmp/evidence/'+version+'/'+pattern;await mkdir(folder,{recursive:true});
+              const download=async(locator,name)=>{const p=page.waitForEvent('download');await locator.click();await (await p).saveAs(folder+'/'+name);};
+              await download(page.locator('#report'),'report.json');
+              const report=JSON.parse(await readFile(folder+'/report.json','utf8'));
+              console.log('CODEC_SUITE_RESULT '+JSON.stringify({version,pattern,status:report.status,error:report.error,results:report.results.map(r=>({mode:r.mode,selected:r.selected,reason:r.reason,bytes:r.outputBytes,exact:r.exact,wallMs:r.wallMs,decisions:r.batches?.flatMap(b=>b.decisions??[])}))}));
+              assert.equal(report.status,'complete',JSON.stringify(report));assert.equal(report.results.length,4);
+              assert.equal(report.results[0].exact,true);assert.equal(report.fixture.width,Number(process.env.SIZE));assert.ok(report.memory.samples.length>0);assert.equal(report.memory.androidPssBytes,null);
+              if(version==='v4'&&pattern==='clean')assert.ok(report.results.some(r=>r.batches?.some(b=>b.decisions?.some(d=>d.selected==='mrc'))),'clean fixture must exercise MRC');
+              await download(page.locator('#source'),'source.pdf');
+              for(const r of report.results){if(r.selected==='experimental')await download(page.getByRole('button',{name:'Download '+version+' '+r.mode+' PDF',exact:true}),r.mode+'.pdf');}
+              await page.screenshot({path:folder+'/screen.png',fullPage:true});
+              await page.locator('#clear').click();
+              await page.waitForFunction(()=>!document.querySelector('#run').disabled);
+              assert.deepEqual(errors,[]);
+              await page.close();
+            }
+          }finally{await browser.close();}
+          JS
+          PATTERN=${{ matrix.pattern }} SIZE=${{ matrix.size }} node benchmarks/large-pdf/codec-suite-smoke.mjs
+          for version in v3 v4; do
+            pattern=${{ matrix.pattern }}
+            dir="/tmp/evidence/$version/$pattern"
+            python benchmarks/pdf-optimization/verify.py "$dir/source.pdf" --pages 2 --out "$dir/reference.json"
+            for mode in adaptive-lossless high balanced maximum; do
+              f="$dir/$mode.pdf"
+              if [ ! -f "$f" ]; then continue; fi
+              qpdf --check "$f"
+              python benchmarks/pdf-stress/structure_check.py "$dir/source.pdf" "$f" --out "$dir/$mode-structure.json"
+              python -c 'import json,sys; assert json.load(open(sys.argv[1]))["passed"]' "$dir/$mode-structure.json"
+              if python -c 'import json,sys; assert next(r for r in json.load(open(sys.argv[1]))["results"] if r["mode"]==sys.argv[2])["exact"]' "$dir/report.json" "$mode"; then
+                python benchmarks/pdf-optimization/verify.py "$f" --pages 2 --out "$dir/$mode-parity.json" --reference "$dir/reference.json"
+                echo "CODEC_EXACT_GATE_PASS $version $pattern $mode"
+              else
+                python benchmarks/pdf-quality/assess.py "$dir/source.pdf" "$f" --profile "$mode" --out "$dir/$mode-quality.json"
+                python -c 'import json,sys; r=json.load(open(sys.argv[1])); print("CODEC_EXTERNAL_DISPOSITION "+r["disposition"]); assert r["passed"], r' "$dir/$mode-quality.json"
+              fi
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: codec-v34-browser-${{ matrix.pattern }}-${{ matrix.size }}
+          path: /tmp/evidence/
