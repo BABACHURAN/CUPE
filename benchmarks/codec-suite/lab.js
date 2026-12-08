@@ -2,11 +2,14 @@ import {compressExperimental} from '../../src/pdf/experimental-compression.js';
 const $=id=>document.getElementById(id),MiB=1048576,dm=Number(navigator.deviceMemory)||null;
 const capable=Boolean(isSecureContext&&navigator.storage?.getDirectory&&navigator.storage?.estimate&&typeof Worker==='function'&&typeof CompressionStream==='function'&&typeof DecompressionStream==='function');
 let root=null,fixtureName=null,source=null,outputs=[],report=null,busy=false,controller=null,smallPassed=false;
-const key='cupe-codec-lab-active-v1';
+const key='cupe-codec-lab-active-v1',outputKey=key+'-outputs';
+function outputNames(){try{const a=JSON.parse(localStorage.getItem(outputKey)||'[]');return Array.isArray(a)?a.filter(n=>typeof n==='string'&&/^cupe-experimental-[0-9a-f-]{36}$/.test(n)):[];}catch{return [];}}
+function rememberOutput(name){try{localStorage.setItem(outputKey,JSON.stringify([...new Set([...outputNames(),name])]));}catch{}}
+function clearOutputNames(){try{localStorage.removeItem(outputKey);}catch{}}
 function old(){try{return localStorage.getItem(key);}catch{return null;}}
 function store(v){try{localStorage.setItem(key,v);}catch{}}
 function forget(){try{localStorage.removeItem(key);}catch{}}
-function sync(){for(const id of ['pattern','size','mode'])$(id).disabled=busy;$('run').disabled=busy||!capable||!!old();$('cancel').disabled=!busy;$('source').disabled=busy||!source;$('report').disabled=busy||!report;$('clear').disabled=busy||(!fixtureName&&!outputs.length&&!old());$('size').options[1].disabled=!dm||dm<4||!smallPassed;}
+function sync(){for(const id of ['pattern','size','mode'])$(id).disabled=busy;$('run').disabled=busy||!capable||(!!old()||outputNames().length>0);$('cancel').disabled=!busy;$('source').disabled=busy||!source;$('report').disabled=busy||!report;$('clear').disabled=busy||(!fixtureName&&!outputs.length&&!old()&&!outputNames().length);$('size').options[1].disabled=!dm||dm<4||!smallPassed;}
 const status=(s,p)=>{$('status').textContent=s;if(Number.isFinite(p))$('progress').value=p;};
 $('device').textContent=(dm?dm+' GiB reported device-memory hint':'Unknown memory — small fixtures only')+' · '+(capable?'Required APIs detected':'Use current Chrome or Edge over HTTPS')+'. Full resolution unlocks after a successful small run.';
 function task(message,signal){
@@ -25,6 +28,8 @@ async function cleanup(){
  let ok=true;
  for(const o of outputs){try{if(!await o.release())ok=false;}catch{ok=false;}}
  outputs=[];source=null;$('outputs').replaceChildren();
+ let staleOk=true;for(const name of outputNames()){try{root??=await navigator.storage.getDirectory();await root.removeEntry(name,{recursive:true});}catch(e){if(e?.name!=='NotFoundError')staleOk=false;}}
+ if(staleOk)clearOutputNames();else ok=false;
  const name=fixtureName??old();
  if(name&&/^cupe-codec-fixture-[0-9a-f-]{36}$/.test(name)){
   try{root??=await navigator.storage.getDirectory();await root.removeEntry(name,{recursive:true});fixtureName=null;forget();}catch(e){if(e?.name==='NotFoundError'){fixtureName=null;forget();}else ok=false;}
@@ -37,7 +42,7 @@ function render(){
  for(const r of outputs){const b=document.createElement('button');b.textContent='Download '+r.mode+' PDF';b.disabled=busy;b.onclick=()=>save(r.blob,'cupe-'+r.mode+'.pdf');$('outputs').append(b);}
 }
 $('run').onclick=async()=>{
- if(busy||!capable||old())return;const w=Number($('size').value),pattern=$('pattern').value,mode=$('mode').value;
+ if(busy||!capable||old()||outputNames().length)return;const w=Number($('size').value),pattern=$('pattern').value,mode=$('mode').value;
  if(w!==1024&&(!dm||dm<4||!smallPassed))return;
  if(w===2660&&!confirm('Full-resolution research test. Continue only if the small test succeeded and your phone is cool.'))return;
  busy=true;controller=new AbortController();const signal=controller.signal,start=performance.now();sync();
@@ -52,7 +57,7 @@ $('run').onclick=async()=>{
   const modes=mode==='all'?['adaptive-lossless','high','balanced','maximum']:[mode];
   for(let i=0;i<modes.length;i++){
    signal.throwIfAborted();const m=modes[i],t=performance.now();status(m+' — starting',10+90*i/modes.length);
-   const {blob,release,...r}=await compressExperimental(source,{mode:m,signal,onProgress:({page,total})=>status(m+' — page '+page+'/'+total,10+90*(i+page/total)/modes.length)});
+   const {blob,release,...r}=await compressExperimental(source,{mode:m,signal,onStage:e=>{if(e.stage==='temporary-output-created')rememberOutput(e.name);},onProgress:({page,total})=>status(m+' — page '+page+'/'+total,10+90*(i+page/total)/modes.length)});
    const row={...r,mode:m,wallMs:performance.now()-t,jsHeapBytes:performance.memory?.usedJSHeapSize??null};
    report.results.push(row);
    if(r.selected==='experimental'){outputs.push({mode:m,blob,release});}
