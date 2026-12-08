@@ -50,7 +50,7 @@ export async function compressExperimental(source,{mode='adaptive-lossless',sign
   const estimate=await navigator.storage.estimate();check();
   if(!Number.isFinite(estimate.quota)||!Number.isFinite(estimate.usage)||estimate.quota-estimate.usage<source.size+experimentalLimits.reserveBytes)return fallback('storage-budget');
   root=await navigator.storage.getDirectory();check();
-  name='cupe-experimental-'+crypto.randomUUID();const dir=await root.getDirectoryHandle(name,{create:true});check();
+  name='cupe-experimental-'+crypto.randomUUID();onStage({stage:'temporary-output-created',name});const dir=await root.getDirectoryHandle(name,{create:true});check();
   const fileHandle=await dir.getFileHandle('candidate.pdf',{create:true});check();
   const offsets=[0];let startPage=0,count=null;
   const budget={sourceBytes:experimentalLimits.sourceBytes,pages:experimentalLimits.pages,imageBytes:experimentalLimits.imageBytes,retainedBytes:experimentalLimits.retainedBytes,timeoutMs:experimentalLimits.batchTimeoutMs};
