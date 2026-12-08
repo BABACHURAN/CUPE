@@ -128,6 +128,32 @@ jobs:
               exact=report['selected']=='qpdf-reference-candidate' or all(d.get('exact',True) for d in report['custom']['decisions'] if d.get('selected')!='original')
               a=fitz.open(src);b=fitz.open(dst);c=pdfium.PdfDocument(src);d=pdfium.PdfDocument(dst)
               assert len(a)==len(b)==len(c)==len(d)
+              palette_exact=exact and report['selected']=='cupe-embedded-candidate' and any(z.get('selected')=='exact-palette' for z in report['custom']['decisions'])
+              # Indexed color images are sample-exact but some renderers use different
+              # resampling kernels for Indexed versus DeviceGray/RGB. Independently
+              # require native RGB sample equality in BOTH decoders before evaluating
+              # scaled-render variance. Do not relax byte parity for QPDF/exact Flate.
+              if palette_exact:
+                  for i in range(len(a)):
+                      ma={im[7]:im[0] for im in a[i].get_images(full=True)}
+                      mb={im[7]:im[0] for im in b[i].get_images(full=True)}
+                      assert ma.keys()==mb.keys(),(stem,i,'image-resource-names')
+                      for name in ma:
+                          pa=fitz.Pixmap(a,ma[name]);pb=fitz.Pixmap(b,mb[name])
+                          if pa.colorspace.n!=3:pa=fitz.Pixmap(fitz.csRGB,pa)
+                          if pb.colorspace.n!=3:pb=fitz.Pixmap(fitz.csRGB,pb)
+                          assert (pa.width,pa.height,pa.samples)==(pb.width,pb.height,pb.samples),(stem,i,'mupdf-native')
+                      pa=c[i];pb=d[i]
+                      ia=list(pa.get_objects(filter=[pdfium.raw.FPDF_PAGEOBJ_IMAGE]))
+                      ib=list(pb.get_objects(filter=[pdfium.raw.FPDF_PAGEOBJ_IMAGE]))
+                      assert len(ia)==len(ib),(stem,i,'pdfium-image-count')
+                      for xa,xb in zip(ia,ib):
+                          ra=xa.get_bitmap(render=False);rb=xb.get_bitmap(render=False)
+                          va=ra.to_pil().convert('RGB');vb=rb.to_pil().convert('RGB')
+                          assert va.size==vb.size and va.tobytes()==vb.tobytes(),(stem,i,'pdfium-native')
+                          ra.close();rb.close()
+                      pa.close();pb.close()
+                  print('V52_NATIVE_SAMPLE_PARITY_PASS',stem,len(a),flush=True)
               worst=0;minssim=1.;minpsnr=100.
               for i in range(len(a)):
                   x,y=a[i],b[i];assert x.get_text()==y.get_text();assert x.rect==y.rect and x.rotation==y.rotation
@@ -140,13 +166,14 @@ jobs:
                           A=np.asarray(r.to_pil().convert('RGB'));B=np.asarray(s.to_pil().convert('RGB'));r.close();s.close();p.close();q.close()
                       assert A.shape==B.shape
                       e=A.astype(np.int16)-B.astype(np.int16);mx=int(np.abs(e).max());worst=max(worst,mx)
-                      if exact:assert mx==0,(stem,i,engine,mx)
+                      if exact and not palette_exact:assert mx==0,(stem,i,engine,mx)
                       elif mx:
                           mse=np.mean(e.astype(np.float64)**2);psnr=10*np.log10(255**2/mse)
                           ssim=structural_similarity(A,B,data_range=255,channel_axis=2,gaussian_weights=True)
                           minssim=min(minssim,ssim);minpsnr=min(minpsnr,psnr)
-                          assert mx<=8 and psnr>=40 and ssim>=.98,(stem,i,engine,mx,psnr,ssim)
-              print('V52_EXTERNAL_PASS',stem,'exact',exact,'pages',len(a),'worst',worst,'minssim',minssim,'minpsnr',minpsnr,flush=True)
+                          if palette_exact:assert mx<=8 and psnr>=45 and ssim>=.995,(stem,i,engine,mx,psnr,ssim)
+                          else:assert mx<=8 and psnr>=40 and ssim>=.98,(stem,i,engine,mx,psnr,ssim)
+              print('V52_EXTERNAL_PASS',stem,'sample_exact',exact,'indexed_scaled_variance',palette_exact,'pages',len(a),'worst',worst,'minssim',minssim,'minpsnr',minpsnr,flush=True)
               a.close();b.close();c.close();d.close()
           PY
       - uses: actions/upload-artifact@v4
