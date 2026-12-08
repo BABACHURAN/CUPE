@@ -104,12 +104,19 @@ jobs:
           doc.save('/tmp/evidence/predictor.pdf',deflate=False)
           doc=fitz.open();page=doc.new_page(width=w*72/100,height=h*72/100)
           buf=io.BytesIO();Image.fromarray(gray).save(buf,format='JPEG',quality=97)
-          page.insert_image(page.rect,stream=buf.getvalue())
+          jpg=buf.getvalue()
+          x=page.insert_image(page.rect,stream=jpg)
+          # PyMuPDF may serialize DeviceGray as an indirect colorspace. Explicitly
+          # make this fixture's simple, direct grayscale admission contract true.
+          assert doc.xref_stream_raw(x)==jpg
+          doc.update_object(x,f'<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /BitsPerComponent 8 /ColorSpace /DeviceGray /Filter /DCTDecode /Length {len(jpg)} >>')
+          assert doc.xref_stream_raw(x)==jpg
           doc.save('/tmp/evidence/jpeg.pdf',deflate=False)
           PY
           sha256sum /tmp/evidence/*.pdf
           qpdf --check /tmp/evidence/predictor.pdf
           qpdf --check /tmp/evidence/jpeg.pdf
+          pdfimages -list /tmp/evidence/jpeg.pdf
           qpdf --check /tmp/evidence/derived.pdf
       - name: Browser benchmark offline after engine setup
         run: |
