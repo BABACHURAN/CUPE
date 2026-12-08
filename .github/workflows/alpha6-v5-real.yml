@@ -31,11 +31,26 @@ jobs:
       - name: Fetch unchanged publisher originals
         run: |
           set -euo pipefail
-          curl --fail --location --retry 2 --max-time 120 --max-filesize 16777216 'https://www.nasa.gov/wp-content/uploads/static/history/alsj/a11/a11-fltplan1.pdf' -o /tmp/evidence/nasa.pdf
-          curl --fail --location --retry 2 --max-time 120 --max-filesize 16777216 'https://pubs.usgs.gov/fs/2015/3057/pdf/fs20153057.pdf' -o /tmp/evidence/usgs.pdf
-          sha256sum /tmp/evidence/*.pdf
-          pdfinfo /tmp/evidence/nasa.pdf
-          pdfinfo /tmp/evidence/usgs.pdf
+          fetch_pdf() {
+            local id="$1"; shift
+            for url in "$@"; do
+              echo "Trying $url"
+              if curl --fail --location --retry 1 --max-time 75 --max-filesize 16777216 "$url" -o "/tmp/evidence/$id.tmp" && pdfinfo "/tmp/evidence/$id.tmp" >/dev/null; then
+                mv "/tmp/evidence/$id.tmp" "/tmp/evidence/$id.pdf"
+                printf '%s\n' "$url" > "/tmp/evidence/$id.source.txt"
+                sha256sum "/tmp/evidence/$id.pdf"
+                pdfinfo "/tmp/evidence/$id.pdf"
+                return 0
+              fi
+              rm -f "/tmp/evidence/$id.tmp"
+            done
+            echo "::warning::Publisher sample unavailable: $id"
+            return 1
+          }
+          fetch_pdf nasa 'https://www.nasa.gov/wp-content/uploads/static/history/alsj/a11/a11-fltplan1.pdf' 'https://www.nasa.gov/wp-content/uploads/static/apollo50th/pdf/a11final-fltpln.pdf' 'https://ntrs.nasa.gov/api/citations/19700008096/downloads/19700008096.pdf' || true
+          fetch_pdf usgs 'https://pubs.usgs.gov/fs/2015/3057/pdf/fs20153057.pdf' || true
+          # A missing public sample must not suppress testing of another.
+          compgen -G '/tmp/evidence/*.pdf' >/dev/null
       - name: Run local browser lab
         run: |
           set -euo pipefail
@@ -45,7 +60,7 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/benchmarks/real-pdf-v5/ >/dev/null && break; sleep 1; done
           cat > benchmarks/large-pdf/v5-smoke.mjs <<'JS'
           import {chromium} from '@playwright/test';
-          import {readFile} from 'node:fs/promises';
+          import {readFile,access} from 'node:fs/promises';
           import assert from 'node:assert/strict';
           const browser=await chromium.launch({headless:true});
           try{
@@ -57,13 +72,14 @@ jobs:
             await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Engine ready'),null,{timeout:90000});
             await page.context().setOffline(true);
             for(const id of ['nasa','usgs']){
+              try{await access('/tmp/evidence/'+id+'.pdf');}catch{console.log('V5_SAMPLE_UNAVAILABLE',id);continue;}
               await page.locator('#file').setInputFiles('/tmp/evidence/'+id+'.pdf');
               await page.locator('#run').click();
               await page.waitForFunction(()=>!document.querySelector('#report').disabled,null,{timeout:240000});
               const dl=async(sel,name)=>{const p=page.waitForEvent('download');await page.locator(sel).click();await(await p).saveAs('/tmp/evidence/'+name);};
               await dl('#report',id+'.json');
               const report=JSON.parse(await readFile('/tmp/evidence/'+id+'.json','utf8'));
-              console.log('V5_REAL_RESULT '+JSON.stringify({id,status:report.status,selected:report.selected,reason:report.reason,source:report.source.bytes,output:report.outputBytes,pages:report.source.inventory?.pageCount,filters:report.source.inventory?.filters,wallMs:report.wallMs}));
+              console.log('V5_REAL_RESULT '+JSON.stringify({id,sourceUrl:(await readFile('/tmp/evidence/'+id+'.source.txt','utf8')).trim(),status:report.status,selected:report.selected,reason:report.reason,source:report.source.bytes,output:report.outputBytes,pages:report.source.inventory?.pageCount,filters:report.source.inventory?.filters,wallMs:report.wallMs}));
               assert.equal(report.status,'complete',JSON.stringify(report));
               assert.ok(report.source.inventory.pageCount>0);
               if(report.selected==='qpdf-reference-candidate')await dl('#pdf',id+'-candidate.pdf');
@@ -100,4 +116,6 @@ jobs:
         if: always()
         with:
           name: v5-real-reports
-          path: /tmp/evidence/*.json
+          path: |
+            /tmp/evidence/*.json
+            /tmp/evidence/*.source.txt
