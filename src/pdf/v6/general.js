@@ -2,6 +2,7 @@
 // No full page rasterization. General PDF input admission is NOT the 1 GiB canonical cap.
 import {verifyPinnedAssets,sha256} from './assets.js';
 import {hashBlob} from '../v5/blob-sha256.js';
+import {eligibleMonoImages} from '../v5/mono-embedded.js';
 import {eligibleImages,makePatch,sameCustomInventory} from '../v5/embedded.js';
 import {inspectPdfJson,sameInventory} from '../v5/inspect.js';
 import {planExtractionBatches} from '../v5/extraction-plan.js';
@@ -32,7 +33,7 @@ export async function compressGeneral(file,{assets,workers={},profile='exact',de
   await run('check',file,'Check original structure');
   try{const r=await run('compress',file,'Structural reference compression'),candidate=new Blob([r.result],{type:'application/pdf'});if(candidate.size<file.size){const b=await inspect(candidate,'Inspect reference');if(sameInventory(a,b)){await run('check',candidate,'Check reference');const hash=await digest(candidate);output=candidate;report.selected='qpdf-reference-candidate';report.outputBytes=output.size;report.outputSha256=hash;report.candidateInventory=b;}else report.referenceError='inventory-mismatch';}else report.referenceError='not-smaller';}catch(e){s.throwIfAborted();report.referenceError=String(e.message??e).slice(0,120);}
   report.reference={selected:report.selected,outputBytes:report.outputBytes,reason:report.referenceError??null};
-  const selection=eligibleImages(originalJson,{guarded:profile!=='exact'});report.custom={...selection,images:undefined,decisions:[],limits:{maxImages:8,maxDecodedImageBytes:8*MiB,maxPatchChars:7*MiB}};
+  const selection=eligibleImages(originalJson,{guarded:profile!=='exact'}),monos=eligibleMonoImages(originalJson);selection.images=[...monos,...selection.images].slice(0,8);selection.totalMonoEligible=monos.length;selection.totalEligible+=monos.length;selection.deferred=Math.max(0,selection.totalEligible-selection.images.length);report.custom={...selection,images:undefined,decisions:[],limits:{maxImages:8,maxDecodedImageBytes:8*MiB,maxPatchChars:7*MiB}};
   const groups=planExtractionBatches(selection.images,{maxImages:deviceMemory>=4?4:2,maxDecodedBytes:(deviceMemory>=4?4:2)*MiB});report.custom.extraction={plannedBatches:groups.map(g=>g.map(x=>x.id)),calls:0,fallbacks:0};
   const extract=async ids=>{report.custom.extraction.calls++;return JSON.parse(new TextDecoder().decode((await run('extract',file,'Extract '+ids.length+' image(s)',{objectIds:ids})).result));};
   const objects={};let header=null,patchBytes=0;

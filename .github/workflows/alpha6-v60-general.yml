@@ -113,6 +113,8 @@ jobs:
           assert doc.xref_stream_raw(x)==jpg
           doc.save('/tmp/evidence/jpeg.pdf',deflate=False)
           PY
+          python benchmarks/real-pdf-v59-general/mono-fixture.py
+          qpdf --check /tmp/evidence/mono.pdf
           sha256sum /tmp/evidence/*.pdf
           qpdf --check /tmp/evidence/predictor.pdf
           qpdf --check /tmp/evidence/jpeg.pdf
@@ -145,9 +147,9 @@ jobs:
            await page.reload();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
            await page.locator('#setup').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Engine ready'),null,{timeout:90000});
            const failures=[];
-           for(const id of ['derived','layered','predictor','jpeg','nasa','usgs','press','large']){
+           for(const id of ['mono','derived','layered','predictor','jpeg','nasa','usgs','press','large']){
             try{await access('/tmp/evidence/'+id+'.pdf');}catch{if(id==='press'||id==='large'){console.log('OPTIONAL_SAMPLE_UNAVAILABLE',id);continue;}throw Error('Missing '+id);}
-            for(const mode of ['layered','predictor','jpeg'].includes(id)?['layered']:id==='large'?['exact']:['exact','guarded']){
+            for(const mode of ['layered','predictor','jpeg'].includes(id)?['layered']:['large','mono'].includes(id)?['exact']:['exact','guarded']){
              await page.locator('#large').setChecked(id==='large');
              await page.locator('#profile').selectOption(mode==='layered'?'adaptive':mode);
              await page.locator('#route').selectOption('general');
@@ -159,6 +161,7 @@ jobs:
              const r=JSON.parse(await readFile('/tmp/evidence/'+stem+'.json','utf8'));
              console.log('V60_RESULT '+JSON.stringify({id,mode,status:r.status,reason:r.reason,source:r.source.bytes,output:r.outputBytes,selected:r.selected,reference:r.reference,custom:r.custom,wallMs:r.wallMs}));
              if(!(id==='large'&&r.status==='retained-budget'&&r.selected==='original')&&(r.status!=='complete'||(!r.source.inventory?.pageCount&&!(r.source.encrypted===true&&r.selected==='original'&&r.reason==='encrypted-original-retained'))))failures.push(stem+': '+r.reason+'; encrypted='+r.source.encrypted);
+             if(id==='mono'&&(r.custom?.totalMonoEligible!==5||r.custom?.decisions?.filter(d=>d.attempts?.some(a=>a.codec==='packed-flate')).length!==5||r.custom?.reason!=='selected'))failures.push('Monochrome route not exercised: '+JSON.stringify(r.custom));
              if(id==='derived'&&(!r.custom?.decisions?.some(d=>d.selected!=='original')||r.custom?.reason!=='selected'))failures.push(stem+': custom palette did not complete end-to-end: '+JSON.stringify(r.custom));
              if(id==='layered'&&!r.custom?.decisions?.some(d=>d.attempts?.some(a=>a.codec==='erl-fused')))failures.push('Fused ERL audit not exercised: '+JSON.stringify(r.custom));
              if(id==='predictor'&&!r.custom?.decisions?.some(d=>d.attempts?.some(a=>a.codec==='spatial-tone-e2'&&a.metrics?.changedSamples>0)))failures.push('Predictor decode and spatial tone audit not exercised: '+JSON.stringify(r.custom));
@@ -239,7 +242,7 @@ jobs:
                           minssim=min(minssim,ssim);minpsnr=min(minpsnr,psnr)
                           if palette_exact:assert mx<=8 and psnr>=45 and ssim>=.995,(stem,i,engine,mx,psnr,ssim)
                           else:assert mx<=8 and psnr>=40 and ssim>=.98,(stem,i,engine,mx,psnr,ssim)
-              if id in ('derived','layered','predictor','jpeg'):
+              if id in ('mono','derived','layered','predictor','jpeg'):
                   # Additional scaled test for every small route-coverage fixture.
                   for i in range(len(a)):
                       for engine in ('mupdf','pdfium'):

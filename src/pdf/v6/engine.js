@@ -1,5 +1,5 @@
 // V6.0 candidate integration: only validated V5.4 and V5.6–5.9 canonical routes.
-// General monochrome extensions are deliberately excluded until independent CI passes.
+// General monochrome extension passed standalone CI 48059118741.
 import {compressLargeResearch} from '../v5/large-research.js';
 import {compressGeneral} from './general.js';
 export {preparePinnedEngine} from './assets.js';

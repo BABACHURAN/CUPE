@@ -1,3 +1,5 @@
+import {monoCandidates} from '../v5/mono-select.js';
+import {decodeFaxSamples} from '../v5/mono-embedded.js';
 import {coalesceTones,deflateVerified,edgeToneLimits} from '../v5/edge-tone.js';
 import {encodePredictor,verifyPredictor} from '../png-predictor.js';
 import {spatialTone} from '../v5/spatial-tone.js';
@@ -16,6 +18,20 @@ self.onmessage=async({data:m})=>{
  try{
  const {spec,extracted,guarded,layered}=m,stream=extracted?.qpdf?.[1]?.[spec.id]?.stream;if(!stream||!sameImageDict(spec.dict,stream.dict))throw Error('object-dictionary-mismatch');
  const encoded=from64(stream.data),{w,h,c,filter}=spec,n=w*h*c;let raw;
+ if(spec.bits===1){
+  const stride=Math.ceil(w/8),size=stride*h;let p;
+  if(filter==='/CCITTFaxDecode')p=decodeFaxSamples(encoded,spec);
+  else if(filter==='/FlateDecode'){if(spec.predictor===15)p=decodePngRows(await inflate(encoded,size+h),stride,h,1);else p=await inflate(encoded,size);}
+  else{if(encoded.length!==size)throw Error('packed-length');p=encoded;}
+  const r=await monoCandidates(p,w,h,1),attempts=r.attempts;
+  const dict={...stream.dict,'/Filter':r.filter};delete dict['/Length'];delete dict['/DecodeParms'];
+  if(r.filter==='/CCITTFaxDecode')dict['/DecodeParms']={'/K':-1,'/Columns':w,'/Rows':h,'/BlackIs1':false};
+  const estimated=r.blob.size+JSON.stringify(dict).length;
+  if(estimated+128>=encoded.length+JSON.stringify(stream.dict).length){postMessage({ok:true,decision:{id:spec.id,selected:'original',sourceBytes:encoded.length,attempts}});return;}
+  const z=new Uint8Array(await r.blob.arrayBuffer());
+  postMessage({ok:true,object:{stream:{dict,data:b64(z)}},header:extracted.qpdf[0],decision:{id:spec.id,selected:r.codec,sourceBytes:encoded.length,outputBytes:z.length,exact:true,attempts}});return;
+ }
+
  if(filter==='/FlateDecode'){if(spec.predictor===15){const predicted=await inflate(encoded,n+h);raw=decodePngRows(predicted,w,h,c);}else raw=await inflate(encoded,n);}else if(filter==='/DCTDecode'){if(!guarded)throw Error('jpeg-opt-in');raw=await decodeJpeg(encoded,w,h,c);}else{if(encoded.length!==n)throw Error('raw-length');raw=encoded;}
  let best=null,attempts=[];const dict={...stream.dict,'/Filter':'/FlateDecode'};delete dict['/Length'];delete dict['/DecodeParms'];
  const offer=(blob,codec,metrics,d,cost)=>{attempts.push({codec,bytes:blob.size,estimatedCost:cost,metrics});if(cost+128<encoded.length&&cost<(best?.cost??Infinity))best={blob,codec,metrics,dict:d,cost};};
