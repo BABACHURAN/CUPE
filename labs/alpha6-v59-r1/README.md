@@ -1,0 +1,2 @@
+# Combined V5.6–V5.9 research snapshot
+Source f36ddfdee615dccb5346d9065070b1de47cdedc6; canonical tournament CI 48057493625 all eight jobs passed. General V5.4 batch extraction validated by run 48043585756. Separate newer general monochrome route not included. The large-file test cap only covers strict canonical scan syntax; arbitrary general PDFs are limited to 8/16 MiB, 48 MiB explicit opt-in. All large cases synthetic; no physical Android PSS or market-leader claim. No production integration.
