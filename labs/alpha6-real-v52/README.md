@@ -1,0 +1,2 @@
+# V5.2 research lab
+Snapshot a3b86dfada9f623a6205c3a68b4876c316c1cd93. CI 48024156065 passed. Native sample parity for derived Indexed candidates in both independent decoders; at 100 DPI worst scaled error 4, SSIM .9999914, PSNR 60.1357 dB. Original NASA file reference fallback exact. Protected and encrypted documents retained. MRC feasibility only, no layer embedding. Source cap 16 MiB (4 GiB hint), 8 otherwise; 8 image cap. Physical Android validation pending. Initial pinned engine setup needs internet. V5.1 and older labs preserved.
