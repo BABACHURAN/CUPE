@@ -1,0 +1,80 @@
+name: Alpha 6 real market comparison — CUPE vs pinned Toolbox
+on:
+  push:
+    branches: [research-alpha6-unified-compression]
+    paths: ['.github/workflows/alpha6-market-real.yml','benchmarks/market-real/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        document: [nasa, usgs, naca]
+        arm: [cupe-exact, cupe-guarded, cupe-layered, toolbox-light, toolbox-balanced, toolbox-small]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install and prepare pinned compression core
+        run: |
+          set -euo pipefail
+          python -m pip install pymupdf==1.26.5 pypdfium2==4.30.0 Pillow==11.3.0 numpy==2.2.6 scikit-image==0.25.2
+          sudo apt-get update
+          sudo apt-get install -y qpdf poppler-utils
+          python benchmarks/large-pdf/prepare.py --out benchmarks/market-toolbox
+          cd benchmarks/large-pdf
+          base=https://raw.githubusercontent.com/BABACHURAN/chirags-toolbox/5624c662bf3d7289bf19c4ed0b282301d2525ed2
+          curl -fsSL "$base/package.json" -o package.json
+          curl -fsSL "$base/package-lock.json" -o package-lock.json
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Fetch identical public original
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/market
+          case "${{ matrix.document }}" in
+            nasa) url='https://www.nasa.gov/wp-content/uploads/static/apollo50th/pdf/a11final-fltpln.pdf'; expected='5563218d1e47166a5709d4d3072714c75fe928db0c14c37e1ee6b65c4df3c811';;
+            usgs) url='https://pubs.usgs.gov/fs/2015/3057/pdf/fs20153057.pdf'; expected='366310a0936932f5da34ffae13eafb4301c33758feb2cb80e6815f0ca941b977';;
+            naca) url='https://ntrs.nasa.gov/api/citations/19930091108/downloads/19930091108.pdf'; expected='';;
+          esac
+          curl -fLsS --retry 2 --max-time 120 --max-filesize 50331648 "$url" -o /tmp/market/source.pdf
+          if [ -n "$expected" ]; then echo "$expected  /tmp/market/source.pdf" | sha256sum -c -; fi
+          printf '%s\n' "$url" >/tmp/market/source-url.txt
+          sha256sum /tmp/market/source.pdf
+          pdfinfo /tmp/market/source.pdf
+          pdfimages -list /tmp/market/source.pdf | head -30 || true
+      - name: Measure processing and sampled Linux PSS
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8080 --bind 127.0.0.1 >/tmp/market-server.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/benchmarks/real-pdf-v53/ >/dev/null && break; sleep 1; done
+          cp benchmarks/market-real/run.mjs benchmarks/large-pdf/market-run.mjs
+          node benchmarks/large-pdf/market-run.mjs /tmp/market/source.pdf /tmp/market "${{ matrix.arm }}"
+      - name: Independently assess output
+        run: |
+          set -euo pipefail
+          arm="${{ matrix.arm }}"
+          if [ -f "/tmp/market/$arm.pdf" ]; then
+            python benchmarks/market-real/assess.py /tmp/market/source.pdf "/tmp/market/$arm.pdf" --arm "$arm" --out "/tmp/market/$arm-quality.json"
+          else
+            echo "No candidate produced; inspect execution report"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: market-${{ matrix.document }}-${{ matrix.arm }}
+          path: |
+            /tmp/market/*.json
+            /tmp/market/source-url.txt
+            /tmp/market/${{ matrix.arm }}.pdf
