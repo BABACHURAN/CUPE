@@ -20,7 +20,7 @@ export async function writeCanonicalBatch(source,{handle,startPage=0,position=0,
  const cap={...limits};
  for(const [k,v] of Object.entries(budget)){if(!Object.hasOwn(limits,k)||!Number.isSafeInteger(v)||v<1||v>limits[k])throw new RangeError('Invalid budget '+k);cap[k]=v;}
  if(!handle||!Number.isSafeInteger(startPage)||startPage<0||!Number.isSafeInteger(position)||position<0||!Number.isSafeInteger(maxBatchPages)||maxBatchPages<1||maxBatchPages>20||!Number.isSafeInteger(maxBatchBytes)||maxBatchBytes<1||maxBatchBytes>64*MiB)throw Error('Invalid batch configuration');
- if(!['baseline','mono','resize','dedup','all'].includes(mode)||!Array.isArray(dedupIndex)||dedupIndex.length>1000)throw Error('research-mode');
+ if(!['baseline','mono','resize','dedup','exact','all'].includes(mode)||!Array.isArray(dedupIndex)||dedupIndex.length>1000)throw Error('research-mode');
  const started=performance.now();let changed=0,retained=0,readBytes=0;const decisions=[],addedIndex=[];const index=new Map();for(const e of dedupIndex){if(typeof e.key!=='string'||e.key.length>180||!Number.isSafeInteger(e.id)||e.id<5||e.id>=5+startPage*3||!Number.isSafeInteger(e.start)||!Number.isSafeInteger(e.end)||e.start<0||e.end<=e.start||e.end>source.size)throw Error('dedup-index');const group=index.get(e.key)??[];group.push(e);index.set(e.key,group);}
  const result=(_blob,reason)=>{throw Error(reason);};
  function check(){if(signal.aborted)throw signal.reason??abortError();if(performance.now()-started>cap.timeoutMs)throw Error('time-budget');}
@@ -113,7 +113,7 @@ export async function writeCanonicalBatch(source,{handle,startPage=0,position=0,
    // Validate incoming stream before reuse. Only canonical page commands admitted.
    if(im[6])await validateFlate(payload,rawLen);else if(len!==rawLen)unsupported();
    let key=null,duplicate=null;
-   if(mode==='dedup'||mode==='all'){
+   if(mode==='dedup'||mode==='exact'||mode==='all'){
     key=await fingerprint(payload,[w,h,channels,bits,Boolean(im[6]),pm[1],pm[2]].join('/'),signal);
     for(const e of index.get(key)??[]){check();if(await sameBlob(payload,source.slice(e.start,e.end),signal)){duplicate=e;break;}}
    }
@@ -127,11 +127,11 @@ export async function writeCanonicalBatch(source,{handle,startPage=0,position=0,
    if(!duplicate){
     if(!im[6]&&retained<cap.retainedBytes){const z=await compress(payload,Math.min(len,cap.retainedBytes-retained));if(z){if(!await verifyRaw(z,payloadStart,rawLen))unsupported();offer(object(z,bits,'/FlateDecode'),'exact-flate',{exact:true});}}
     // Per-image decoded cap remains independent of source size.
-    if(rawLen<=8*MiB&&((channels===1&&(mode==='mono'||mode==='all'))||(bits===8&&(mode==='resize'||mode==='all')))){
+    if(rawLen<=8*MiB&&((channels===1&&(mode==='mono'||mode==='exact'||mode==='all'))||(bits===8&&(mode==='resize'||mode==='all')))){
      let raw;
      if(im[6]){const r=payload.stream().pipeThrough(new DecompressionStream('deflate')).getReader();raw=new Uint8Array(rawLen);let at=0;try{for(;;){check();const {done,value}=await r.read();if(done)break;if(at+value.length>rawLen)unsupported();raw.set(value,at);at+=value.length;}if(at!==rawLen)unsupported();}finally{await r.cancel().catch(()=>{});r.releaseLock();}}
      else raw=new Uint8Array(await payload.arrayBuffer());
-     if(channels===1&&(mode==='mono'||mode==='all')){const m=await monoCandidates(raw,w,h,bits,{signal});if(m.reason)attempts.push({codec:'mono',reason:m.reason});else{attempts.push(...m.attempts);offer(object(m.blob,m.bits,m.filter,w,h,m.params),m.codec,{exact:true,packedBytes:m.explicitPackedBytes});}}
+     if(channels===1&&(mode==='mono'||mode==='exact'||mode==='all')){const m=await monoCandidates(raw,w,h,bits,{signal});if(m.reason)attempts.push({codec:'mono',reason:m.reason});else{attempts.push(...m.attempts);offer(object(m.blob,m.bits,m.filter,w,h,m.params),m.codec,{exact:true,packedBytes:m.explicitPackedBytes});}}
      if(bits===8&&(mode==='resize'||mode==='all')){const r=resizeCandidate(raw,w,h,channels,+pm[1],+pm[2],{signal});if(r.reason)attempts.push({codec:'resize',reason:r.reason});else{const z=await deflateVerified(r.pixels,signal);offer(object(z,8,'/FlateDecode',r.width,r.height),'resize-guarded',r.metrics);}}
     }
     if(key&&(index.get(key)?.length??0)<4){const entry={key,id:j,start:payloadStart,end:payloadEnd};addedIndex.push(entry);const group=index.get(key)??[];group.push(entry);index.set(key,group);}

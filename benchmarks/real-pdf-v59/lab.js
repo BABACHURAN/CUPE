@@ -11,7 +11,7 @@ $('clear').onclick=async()=>{busy=true;sync();try{if(url)URL.revokeObjectURL(url
 $('pdf').onclick=()=>result&&download(result.blob,'cupe-v59-candidate.pdf');
 $('report').onclick=()=>report&&download(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),'cupe-v59-'+Date.now()+'.json');
 $('run').onclick=async()=>{const f=$('file').files[0];if(busy||result||!f)return;if(f.size>48*MiB&&!$('large').checked){status('Large-file opt-in required.');return;}
- busy=true;controller=new AbortController();const signal=controller.signal,start=performance.now(),monitor=createMemoryMonitor(null);monitor.start();sync();
+ busy=true;controller=new AbortController();const signal=controller.signal,start=performance.now(),monitor=createMemoryMonitor($('memory'));monitor.start();sync();
  report={revision:'alpha6-v59-r1',sourceBytes:f.size,mode:$('mode').value,device:{memoryHintGiB:navigator.deviceMemory??null,cores:navigator.hardwareConcurrency??null},status:'running'};
  try{status('Preparing OPFS transaction…');const r=await compressLargeResearch(f,{mode:report.mode,signal,onProgress:({page,total})=>{$('progress').value=100*page/total;status('Processed '+page+' / '+total+' pages');},onStage:e=>monitor.mark(e.stage)});
  const {blob,release,...stats}=r;report={...report,...stats,status:'complete'};if(r.selected!=='original')result=r;else await r.release?.();status(r.selected==='original'?'Original retained: '+r.reason:'Candidate ready; independent verification required.');$('progress').value=100;

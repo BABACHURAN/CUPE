@@ -32,7 +32,7 @@ function task(message,signal,timeout){
 }
 export async function compressLargeResearch(source,{mode='all',signal=new AbortController().signal,cooldownMs=0,onProgress=()=>{},onStage=()=>{}}={}){
  if(!(source instanceof Blob)||source.size<1)throw new TypeError('Expected nonempty PDF Blob');
- if(!['baseline','mono','resize','dedup','all'].includes(mode))throw Error('research-mode');
+ if(!['baseline','mono','resize','dedup','exact','all'].includes(mode))throw Error('research-mode');
  if(![0,500,1000,2000].includes(cooldownMs))throw new RangeError('Unsupported cooldown');
  if(signal.aborted)throw abortReason(signal);
  const started=performance.now(),check=()=>{if(signal.aborted)throw abortReason(signal);if(performance.now()-started>=abpLimits.timeoutMs)throw Error('job-deadline');};

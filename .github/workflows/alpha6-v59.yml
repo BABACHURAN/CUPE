@@ -1,0 +1,66 @@
+name: Alpha 6 V5.6–V5.9 aggressive candidate tournament
+on:
+  push:
+    branches: [research-alpha6-unified-compression]
+    paths: ['.github/workflows/alpha6-v59.yml','benchmarks/real-pdf-v59/**','src/pdf/v5/large-*.js','src/pdf/v5/fax-g4.js','src/pdf/v5/mono-select.js','src/pdf/v5/resolution.js','src/pdf/v5/dedup.js']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tournament:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - {kind: mono, mode: mono}
+          - {kind: resize, mode: resize}
+          - {kind: dedup, mode: dedup}
+          - {kind: mixed, mode: exact}
+          - {kind: gray-gib, mode: exact}
+          - {kind: duplicate-gib, mode: exact}
+          - {kind: rgb-500mb, mode: exact}
+          - {kind: truncated, mode: exact}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Install and test
+        run: |
+          set -euo pipefail
+          node --test test/v5-*.test.js
+          python -m pip install pymupdf==1.26.5 pypdfium2==4.30.0 Pillow==11.3.0 numpy==2.2.6 scikit-image==0.25.2
+          sudo apt-get update
+          sudo apt-get install -y qpdf
+          mkdir -p /tmp/evidence
+          cd benchmarks/large-pdf
+          base=https://raw.githubusercontent.com/BABACHURAN/chirags-toolbox/5624c662bf3d7289bf19c4ed0b282301d2525ed2
+          curl -fsSL "$base/package.json" -o package.json
+          curl -fsSL "$base/package-lock.json" -o package-lock.json
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Generate actual disk-backed stress PDF and benchmark
+        run: |
+          set -euo pipefail
+          kind='${{ matrix.kind }}'
+          mode='${{ matrix.mode }}'
+          python benchmarks/real-pdf-v59/generate.py "$kind" /tmp/evidence/source.pdf | tee /tmp/evidence/source.json
+          if [ "$kind" != truncated ]; then qpdf --check /tmp/evidence/source.pdf; fi
+          python -m http.server 8080 --bind 127.0.0.1 >/tmp/server.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/benchmarks/real-pdf-v59/ >/dev/null && break; sleep 1; done
+          cp benchmarks/real-pdf-v59/run.mjs benchmarks/large-pdf/v59-run.mjs
+          node benchmarks/large-pdf/v59-run.mjs /tmp/evidence/source.pdf "$kind" "$mode"
+          if [ "$kind" != truncated ]; then python benchmarks/real-pdf-v59/verify.py /tmp/evidence/source.pdf /tmp/evidence/candidate.pdf /tmp/evidence/report.json | tee /tmp/evidence/quality.txt; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v59-${{ matrix.kind }}
+          path: |
+            /tmp/evidence/*.json
+            /tmp/evidence/quality.txt
