@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {resizeCandidate} from '../src/pdf/v5/resolution.js';
+test('flat and low contrast source can resize only above DPI floor',()=>{const a=new Uint8Array(64*64).fill(242);const r=resizeCandidate(a,64,64,1,10,10);assert.equal(r.width,32);assert.equal(r.metrics.maxError,0);assert.equal(resizeCandidate(a,64,64,1,72,72).reason,'dpi-floor');});
+test('thin dark strokes must not vanish',()=>{const a=new Uint8Array(64*64).fill(242);for(let i=0;i<64;i++)a[i*64+15]=30;assert.equal(resizeCandidate(a,64,64,1,10,10).reason,'reconstruction-error');});

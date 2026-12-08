@@ -1,0 +1,2 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {monoCandidates} from '../src/pdf/v5/mono-select.js';
+test('binary grayscale packs exactly, nonbinary refuses',async()=>{const w=129,h=100,a=new Uint8Array(w*h).fill(255);for(let y=5;y<95;y++)a[y*w+17]=0;const r=await monoCandidates(a,w,h,8);assert.equal(r.bits,1);assert.ok(r.blob.size<a.length);a[0]=127;assert.equal((await monoCandidates(a,w,h,8)).reason,'not-binary');});
