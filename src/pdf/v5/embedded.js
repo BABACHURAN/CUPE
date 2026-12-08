@@ -1,6 +1,6 @@
 // Conservative selection from QPDF JSON metadata, without decoding full PDF pages.
 import {edgeToneLimits} from './edge-tone.js';
-const allowed=new Set(['/Type','/Subtype','/Width','/Height','/BitsPerComponent','/ColorSpace','/Filter','/Length','/Name','/Interpolate']);
+const allowed=new Set(['/Type','/Subtype','/Width','/Height','/BitsPerComponent','/ColorSpace','/Filter','/Length','/Name','/Interpolate','/DecodeParms']);
 export function eligibleImages(j,{guarded=false,maxImages=8}={}){
  const candidates=[],skipped={},refs=new Map();
  function walk(v,inXObject=false,depth=0){if(depth>64)throw Error('reference-depth');if(typeof v==='string'&&/^[1-9][0-9]* 0 R$/.test(v)){const r=refs.get(v)??{good:0,bad:0};r[inXObject?'good':'bad']++;refs.set(v,r);}else if(Array.isArray(v)){for(const x of v)walk(x,false,depth+1);}else if(v&&typeof v==='object'){for(const [k,x] of Object.entries(v))walk(x,k==='/XObject'||(inXObject&&typeof x==='string'),depth+1);}}
@@ -11,7 +11,12 @@ export function eligibleImages(j,{guarded=false,maxImages=8}={}){
   if(d['/BitsPerComponent']!==8||!c||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>edgeToneLimits.pixels||w*h*c>edgeToneLimits.rawBytes){skip('layout-budget-or-colorspace');continue;}
   const use=refs.get(id.slice(4));if(!use?.good||use.bad){skip('non-resource-or-indirect-use');continue;}
   const filter=d['/Filter']??null;if(filter!==null&&filter!=='/FlateDecode'&&!(guarded&&filter==='/DCTDecode')){skip('unsupported-filter');continue;}
-  candidates.push({id,w,h,c,filter,dict:d});
+  const dp=d['/DecodeParms'];let predictor=1;
+  if(dp!==undefined){
+   if(filter!=='/FlateDecode'||!dp||typeof dp!=='object'||Array.isArray(dp)||Object.keys(dp).some(k=>!['/Predictor','/Colors','/BitsPerComponent','/Columns'].includes(k))||dp['/Predictor']!==15||(dp['/Colors']??1)!==c||(dp['/BitsPerComponent']??8)!==8||(dp['/Columns']??1)!==w){skip('unsupported-decode-parameters');continue;}
+   predictor=15;
+  }
+  candidates.push({id,w,h,c,filter,predictor,dict:d});
  }
  // Prioritize potential savings without relying on page order. Limit work per research job.
  candidates.sort((a,b)=>b.w*b.h*b.c-a.w*a.h*a.c||a.id.localeCompare(b.id));

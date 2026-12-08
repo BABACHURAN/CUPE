@@ -4,7 +4,7 @@
 // The mechanism is a research implementation of known layering/exception coding concepts.
 import {deflateVerified,edgeToneLimits} from './edge-tone.js';
 const M=1048576;
-export async function residualLayers(raw,w,h,{error=2,block=4,signal=new AbortController().signal}={}){
+export async function residualLayers(raw,w,h,{error=2,block=4,fusedOnly=false,signal=new AbortController().signal}={}){
  if(!(raw instanceof Uint8Array)||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<2||h<2||w*h!==raw.length||raw.length>edgeToneLimits.pixels||![2,4,8].includes(block)||w%block||h%block||![0,1,2].includes(error))return {reason:'layout-budget-or-alignment'};
  const locked=new Uint8Array(Math.ceil(w*h/8));let lockedPixels=0;
  // Lock both endpoints of every 8-neighbor contrast >=4, including diagonal strokes.
@@ -28,6 +28,8 @@ export async function residualLayers(raw,w,h,{error=2,block=4,signal=new AbortCo
  const at=(x,y)=>{const i=y*w+x;return alpha[i]?fg[i]:bg[Math.floor(y/block)*bw+Math.floor(x/block)];};
  let checked=0;
  for(let y=0;y<h;y++){signal.throwIfAborted();for(let x=0;x<w;x++){const i=y*w+x,v=at(x,y);if(Math.abs(raw[i]-v)>error||((locked[i>>3]&(1<<(i&7)))&&raw[i]!==v))throw Error('erl-sample-invariant');for(let k=0;k<4;k++){const xx=x+dx[k],yy=y+dy[k];if(xx<0||xx>=w||yy>=h)continue;const j=yy*w+xx,a=raw[i]-raw[j],b=v-at(xx,yy);if(Math.abs(a)>=4&&a!==b)throw Error('erl-edge-invariant');const e=Math.abs(a-b);if(e>2*error)throw Error('erl-gradient-bound');maxGradientError=Math.max(maxGradientError,e);checked++;}}}
+ // Fused output avoids independent resampling of multiple PDF layers.
+ if(fusedOnly){for(let y=0;y<h;y++){signal.throwIfAborted();for(let x=0;x<w;x++)fg[y*w+x]=at(x,y);}return {pixels:fg,metrics:{block,error,lockedPixels,lockedChanged:0,changedSamples:changed,maxError,maxGradientError,gradientChecks:checked,maskFraction:masked/raw.length,psnr:sse?10*Math.log10(255**2*raw.length/sse):null,exact:maxError===0,explicitArrayBytes:raw.byteLength+locked.byteLength+bg.byteLength+fg.byteLength+alpha.byteLength+lockHist.byteLength+freeHist.byteLength}};}
  const b=await deflateVerified(bg,signal),f=await deflateVerified(fg,signal),a=await deflateVerified(alpha,signal);
  const psnr=sse?10*Math.log10(255**2*raw.length/sse):null;
  return {background:b,foreground:f,alpha:a,width:w,height:h,backgroundWidth:bw,backgroundHeight:bh,metrics:{block,error,lockedPixels,lockedChanged:0,changedSamples:changed,maxError,maxGradientError,gradientChecks:checked,maskFraction:masked/raw.length,psnr,exact:maxError===0,explicitArrayBytes:raw.byteLength+locked.byteLength+bg.byteLength+fg.byteLength+alpha.byteLength+lockHist.byteLength+freeHist.byteLength,backgroundBytes:b.size,foregroundBytes:f.size,alphaBytes:a.size}};
