@@ -49,7 +49,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/evidence
-          python -m pip install Pillow==11.3.0 pypdfium2==4.30.0
+          python -m pip install Pillow==11.3.0 pypdfium2==4.30.0 numpy==2.2.6 scikit-image==0.25.2
           sudo apt-get update
           sudo apt-get install -y qpdf poppler-utils mupdf-tools
           cd benchmarks/large-pdf
@@ -112,7 +112,8 @@ jobs:
                 python benchmarks/pdf-optimization/verify.py "$f" --pages 2 --out "$dir/$mode-parity.json" --reference "$dir/reference.json"
                 echo "CODEC_EXACT_GATE_PASS $pattern $mode"
               else
-                echo "CODEC_LOSSY_EXTERNAL_QUALITY_PENDING $pattern $mode"
+                python benchmarks/pdf-quality/assess.py "$dir/source.pdf" "$f" --profile "$mode" --out "$dir/$mode-quality.json"
+                python -c 'import json,sys; r=json.load(open(sys.argv[1])); print("CODEC_EXTERNAL_DISPOSITION "+r["disposition"])' "$dir/$mode-quality.json"
               fi
             done
           done
