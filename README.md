@@ -2,6 +2,28 @@
 
 Versioned research labs are separate from the stable engine and production Toolbox.
 
+## Latest compression research — 8 December 2026
+
+**Latest published research snapshot: V5.9 R2 (Alpha 6 research series).** This is not a stable engine release.
+
+| Lab | Purpose | Status |
+|---|---|---|
+| [V5.9 R2 — General PDF](https://babachuran.github.io/CUPE/labs/alpha6-v59-r2/benchmarks/real-pdf-v59-general/) | General PDF and monochrome compression research | CI validated |
+| [V5.9 R2 — Large PDF](https://babachuran.github.io/CUPE/labs/alpha6-v59-r2/benchmarks/real-pdf-v59/) | Canonical scan PDFs, codec selection, deduplication and OPFS batching | CI validated |
+| [V5.4 — General PDF](https://babachuran.github.io/CUPE/labs/alpha6-v59-r1/benchmarks/real-pdf-v54/) | Batch embedded-image extraction | CI validated |
+| [V5.2 — Embedded images](https://babachuran.github.io/CUPE/labs/alpha6-real-v52/benchmarks/real-pdf-v52/) | Embedded-image and exact-palette research | CI validated |
+
+**Evidence:** [V5.2 CI](https://github.com/BABACHURAN/CUPE/actions/runs/48024156065) · [V5.4 CI](https://github.com/BABACHURAN/CUPE/actions/runs/48043585756) · [V5.6–V5.9 tournament](https://github.com/BABACHURAN/CUPE/actions/runs/48057493625) (8/8 jobs passed) · [R2 general monochrome validation](https://github.com/BABACHURAN/CUPE/actions/runs/48059118741) (passed).
+
+V5.2 reported SSIM 0.9999914 and PSNR 60.1357 dB on its tested derived fixtures. V5.9 R2 independently validated controlled monochrome fixtures at 100 and 150 DPI in two renderers. Large synthetic stress tests passed; the 1100 MiB cap applies only to strict canonical scan syntax, not arbitrary PDFs. Physical Android validation and fresh same-file competitive benchmarks remain pending. No market-leadership claim.
+
+**V6.0:** unified compression integration remains under validation; no stable release or production Toolbox integration.
+
+**Device target:** Android devices with 4 GB RAM or more; memory efficiency remains a core design goal.
+
+Lab links correspond to published repository paths; live deployment availability is not independently verified here. Update this section and the research lab index with each new lab publication, keeping historical snapshots and evidence intact.
+
+
 <p align="center">
   <img src="docs/assets/cupe-banner.svg" alt="CUPE™ — Chirag's Unified Processing Engine" width="900">
 </p>
@@ -20,7 +42,7 @@ Lightweight, offline-first unified document and image processing engine optimize
 
 Alpha 4 scanner research is now integrated into `main` through [PR #4](https://github.com/BABACHURAN/CUPE/pull/4). The frozen release tag remains unchanged. P32 uses guarded rolling Sauvola thresholding, cooperative browser scheduling and bounded 1-bit PNG blocks; Y16 provides an 8-bit compatibility option. Both are experimental. The proposed unified architecture below is not fully implemented. No Toolbox production integration.
 
-Target: Android devices with 2–4 GB RAM. Parent: [Chirag's Toolbox](https://github.com/BABACHURAN/chirags-toolbox).
+Target: Android devices with 4 GB RAM or more. Parent: [Chirag's Toolbox](https://github.com/BABACHURAN/chirags-toolbox).
 
 ## Alpha 5 — packed binary PDF
 
@@ -39,7 +61,7 @@ Up to **180.16× median PDF embedding speed ratio**, not full scan acceleration.
 
 ![Android multipage materialization](benchmarks/reports/assets/alpha5/android-validation-scaling.svg)
 
-Observed Android active median PSS was 346.36 versus 265.18 MiB, but idle baselines differed substantially: **no confirmed physical RAM savings**. Four real-photo pages reviewed; some faint graph markings and background noise remain. 2 GiB hardware unverified. No general PDF compression or Toolbox production integration.
+Observed Android active median PSS was 346.36 versus 265.18 MiB, but idle baselines differed substantially: **no confirmed physical RAM savings**. Four real-photo pages reviewed; some faint graph markings and background noise remain. No general PDF compression in this prerelease or Toolbox production integration.
 
 [Published release notes](https://github.com/BABACHURAN/CUPE/releases/tag/v0.2.0-alpha.5) · [Android performance and RAM](benchmarks/reports/alpha5-build1-android-results-2026-12-07.md) · [Android final validation](benchmarks/reports/alpha5-build1-android-validation-2026-12-07.md) · [Cloud comparison](benchmarks/reports/alpha5-build1-cloud-results.json) · [Independent multipage CI evidence](benchmarks/reports/alpha5-build1-stress-ci-results.md) · [Research lab source](benchmarks/packed-pdf/validation.html)
 
@@ -61,13 +83,13 @@ Real-photo paired throughput improved 67.33% in the extended session; median lat
 
 ![Tracked pipeline allocation](benchmarks/reports/assets/alpha4/tracked-allocation.svg)
 
-All six real-photo paired comparisons passed exact decoded binary pixel checks. This does not imply lossless preservation of arbitrary color images. 2 GB device testing and wider real-photo validation remain outstanding.
+All six real-photo paired comparisons passed exact decoded binary pixel checks. This does not imply lossless preservation of arbitrary color images. Wider real-photo validation remains outstanding.
 
 [Complete release evidence](benchmarks/reports/alpha4-release-report.md) · [Real-photo results](benchmarks/reports/alpha4-real-scan-android-2026-12-07.md) · [Android synthetic results](benchmarks/reports/build51-android-results-2026-12-07.md) · [Full Android RAM report](benchmarks/reports/alpha4-android-physical-ram-2026-12-07.md) · [Cloud results](benchmarks/reports/build51-cloud-results-2026-12-07.md) · [PDF compatibility](benchmarks/reports/build51-pdf-compat-results-2026-12-07.md) · [Release CI](https://github.com/BABACHURAN/CUPE/actions/runs/47740278431)
 
 ## Current scope and next milestone
 
-Current scope: shared runtime, image preparation, binary scanning, PNG encoding and experimental packed binary PDF embedding. Next priority: audit benchmark ZIP redistribution notices, validate broader devices (including 2 GiB hardware) and design a safe integration fallback. General PDF compression and production integration remain future work.
+Current scope: shared runtime, image preparation, binary scanning, PNG encoding and experimental packed binary PDF embedding. Next priority: audit benchmark ZIP redistribution notices, validate broader target devices and design a safe integration fallback. General PDF compression is being evaluated in separate research labs; production integration remains future work.
 
 ## Architecture & workflow
 
