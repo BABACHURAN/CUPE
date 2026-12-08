@@ -55,7 +55,7 @@ $('run').onclick=async()=>{const file=$('file').files[0];if(busy||!assets||!file
    }
    }catch(e){signal.throwIfAborted();report.referenceError=String(e.message??e).slice(0,120);}
    report.reference={selected:report.selected,outputBytes:report.outputBytes,reason:report.reason??report.referenceError??null};
-   const selection=eligibleImages(originalJson,{guarded:report.profile==='guarded'});report.custom={...selection,images:undefined,decisions:[],limits:{maxImages:8,maxDecodedImageBytes:8*MiB,maxPatchChars:7*MiB}};
+   const selection=eligibleImages(originalJson,{guarded:report.profile!=='exact'});report.custom={...selection,images:undefined,decisions:[],limits:{maxImages:8,maxDecodedImageBytes:8*MiB,maxPatchChars:7*MiB}};
    const objects={},extraDims=[];let patchBytes=0,header=null,nextId=originalJson.qpdf[0].maxobjectid+1;
    const expectedInventory=(a,b)=>{if(!extraDims.length)return sameCustomInventory(a,b);const dims=v=>v.imageGeometry.map(x=>JSON.stringify(JSON.parse(x).slice(0,2)));const geometry=v=>v.pages.map(({media,crop,rotate})=>({media,crop,rotate}));return !a.protectedFeatures.length&&!b.protectedFeatures.length&&a.pageCount===b.pageCount&&a.outlineCount===b.outlineCount&&b.imageCount===a.imageCount+extraDims.length&&JSON.stringify(geometry(a))===JSON.stringify(geometry(b))&&JSON.stringify([...dims(a),...extraDims].sort())===JSON.stringify(dims(b).sort());};
    for(const spec of selection.images){signal.throwIfAborted();try{
