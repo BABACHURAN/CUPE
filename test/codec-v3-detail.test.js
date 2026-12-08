@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {checkFaintBand} from '../src/pdf/v3/detail-guard.js';
+test('coherent faint line preserved or rejected when erased',()=>{const w=11,h=5,a=new Uint8Array(w*h).fill(240);a.fill(218,2*w,3*w);const rgba=new Uint8Array(w*h*4);for(let i=0;i<a.length;i++)rgba.set([a[i],a[i],a[i],255],i*4);assert.equal(checkFaintBand(a,rgba,w,h).failed,0);assert.equal(checkFaintBand(a,rgba,w,h).checked,7);rgba.set([240,240,240,255],(2*w+5)*4);assert.equal(checkFaintBand(a,rgba,w,h).failed,1);});
+test('noise or flat page does not trigger coherent line test',()=>{const a=new Uint8Array(55).fill(240),b=new Uint8Array(220).fill(240);a[27]=218;assert.equal(checkFaintBand(a,b,11,5).checked,0);});
