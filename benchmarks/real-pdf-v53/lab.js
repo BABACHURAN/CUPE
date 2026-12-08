@@ -24,23 +24,23 @@ async function loadAssets(signal){
 }
 function worker(phase,input,signal,extra={}){
  return new Promise(async(resolve,reject)=>{let w,timer,done=false;function finish(e,r){if(done)return;done=true;clearTimeout(timer);signal.removeEventListener('abort',abort);w?.terminate();e?reject(e):resolve(r);}const abort=()=>finish(signal.reason??Error('cancelled'));
- try{signal.throwIfAborted();signal.addEventListener('abort',abort,{once:true});if(!(input instanceof Blob))throw Error('expected-source-blob');signal.throwIfAborted();w=new Worker('./worker.js');timer=setTimeout(()=>finish(Error('worker-deadline')),90000);w.onmessage=({data:r})=>r?.ok?finish(null,r):finish(Error(r?.error??'worker-error'));w.onerror=()=>finish(Error('worker-crashed'));w.postMessage({phase,input,js:assets[0],wasm:assets[1],...extra});}catch(e){finish(e);}});
+ try{signal.throwIfAborted();signal.addEventListener('abort',abort,{once:true});if(!(input instanceof Blob))throw Error('expected-source-blob');signal.throwIfAborted();w=new Worker('./worker.js');timer=setTimeout(()=>finish(Error('worker-deadline')),90000);w.onmessage=({data:r})=>r?.ok?finish(null,r):finish(Error(r?.error??'worker-error'));w.onerror=()=>finish(Error('worker-crashed'));w.postMessage({phase,input,js:assets[0],wasm:assets[1],fastCapBytes:baseLimit,...extra});}catch(e){finish(e);}});
 }
 $('setup').onclick=async()=>{busy=true;controller=new AbortController();sync();try{status('Verifying pinned engine files…');assets=await loadAssets(controller.signal);status('Engine ready. Select a sample PDF.');}catch(e){status(String(e.message??e));}finally{busy=false;controller=null;sync();}};
 $('file').onchange=()=>{output=null;report=null;sync();};
 $('run').onclick=async()=>{const file=$('file').files[0];if(busy||!assets||!file)return;output=null;report=null;const limit=getLimit();if(file.size<5||file.size>limit){status('Input exceeds the '+limit/MiB+' MiB research cap.');return;}
  busy=true;controller=new AbortController();const signal=controller.signal,start=performance.now(),monitor=createMemoryMonitor($('memory'));monitor.start();const deadline=setTimeout(()=>controller?.abort(new DOMException('Research job deadline','AbortError')),300000);sync();
- report={revision:'alpha6-v5-real-pdf-build3',sourceTransport:'workerfs-blob',largeOptIn:$('large').checked,inputCapBytes:limit,profile:$('profile').value,custom:{decisions:[]},device:{deviceMemoryGiB:dm,logicalCores:navigator.hardwareConcurrency??null},source:{bytes:file.size,sha256:null},stages:[],status:'running',selected:'original',outputBytes:file.size,quality:'independent-render-not-run'};
+ report={revision:'alpha6-v5-real-pdf-build3',sourceTransport:'hybrid-size-admission',largeOptIn:$('large').checked,inputCapBytes:limit,profile:$('profile').value,custom:{decisions:[]},device:{deviceMemoryGiB:dm,logicalCores:navigator.hardwareConcurrency??null},source:{bytes:file.size,sha256:null},stages:[],status:'running',selected:'original',outputBytes:file.size,quality:'independent-render-not-run'};
  const run=async(phase,b,label,extra={})=>{monitor.mark(label);status(label);const r=await worker(phase,b,signal,extra);report.stages.push({phase:label,...r.metrics});return r;};
  const inspectRaw=async(b,label)=>JSON.parse(new TextDecoder().decode((await run('inspect',b,label)).result));
- const inspect=async(b,label)=>inspectPdfJson(await inspectRaw(b,label));
+ const inspect=async(b,label)=>inspectPdfJson(await inspectRaw(b,label),{large:b.size>16*MiB});
  const encode=(spec,extracted)=>new Promise((resolve,reject)=>{let w,t,done=false;const finish=(e,r)=>{if(done)return;done=true;clearTimeout(t);signal.removeEventListener('abort',abort);w?.terminate();e?reject(e):resolve(r);};const abort=()=>finish(signal.reason??Error('cancelled'));try{signal.throwIfAborted();w=new Worker('./image-worker.js',{type:'module'});signal.addEventListener('abort',abort,{once:true});t=setTimeout(()=>finish(Error('image-deadline')),45000);w.onmessage=({data:r})=>finish(null,r);w.onerror=()=>finish(Error('image-worker-error'));w.postMessage({spec,extracted,guarded:report.profile!=='exact',layered:report.profile==='layered'});}catch(e){finish(e);}});
  try{
   const header=new TextDecoder().decode(await file.slice(0,8).arrayBuffer());if(!header.startsWith('%PDF-'))throw Error('not-pdf');
   report.source.sha256=await hash(await file.arrayBuffer());signal.throwIfAborted();
   const originalJson=await inspectRaw(file,'Inspect original');report.source.encrypted=originalJson.encrypt?.encrypted??null;
   if(report.source.encrypted===true){report.reason='encrypted-original-retained';report.status='complete';status('Encrypted document: original retained.');return;}
-  const a=inspectPdfJson(originalJson);report.source.inventory=a;
+  const a=inspectPdfJson(originalJson,{large:file.size>16*MiB});report.source.inventory=a;
   if(a.protectedFeatures.length){report.reason='protected-or-complex-features';}
   else{
    await run('check',file,'Check original structure');
@@ -83,7 +83,7 @@ $('run').onclick=async()=>{const file=$('file').files[0];if(busy||!assets||!file
    }else report.custom.reason='no-image-replacement';
   }
   report.status='complete';report.reason??='original-retained';status(report.selected==='original'?'Original retained: '+report.reason:'Smaller candidate: '+report.outputBytes+' bytes. Independent visual verification still required.');
- }catch(e){output=null;report.selected='original';report.outputBytes=file.size;report.status=signal.aborted?'cancelled':'failed';report.reason=String(e.message??e).slice(0,180);status(report.status+': '+report.reason+' — original retained.');}
+ }catch(e){output=null;report.selected='original';report.outputBytes=file.size;report.reason=String(e.message??e).slice(0,180);report.status=signal.aborted?'cancelled':/^(inspection-budget:|object-or-page-budget|graph-budget)/.test(report.reason)?'retained-budget':'failed';status(report.status+': '+report.reason+' — original retained.');}
  finally{clearTimeout(deadline);report.wallMs=performance.now()-start;report.memory=monitor.stop();busy=false;controller=null;$('result').textContent=JSON.stringify({status:report.status,selected:report.selected,reason:report.reason,sourceBytes:report.source.bytes,outputBytes:report.outputBytes,pages:report.source.inventory?.pageCount??null,filters:report.source.inventory?.filters??null,wallMs:Math.round(report.wallMs)},null,2);sync();}
 };
 $('cancel').onclick=()=>controller?.abort();$('pdf').onclick=()=>output&&save(output,'cupe-v53-candidate.pdf');$('report').onclick=()=>report&&save(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),'cupe-v53-real-'+Date.now()+'.json');

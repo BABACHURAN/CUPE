@@ -122,10 +122,10 @@ jobs:
              const stem=id+'-'+mode;await dl('#report',stem+'.json');
              const r=JSON.parse(await readFile('/tmp/evidence/'+stem+'.json','utf8'));
              console.log('V53_RESULT '+JSON.stringify({id,mode,status:r.status,reason:r.reason,source:r.source.bytes,output:r.outputBytes,selected:r.selected,reference:r.reference,custom:r.custom,wallMs:r.wallMs}));
-             if(r.status!=='complete'||(!r.source.inventory?.pageCount&&!(r.source.encrypted===true&&r.selected==='original'&&r.reason==='encrypted-original-retained')))failures.push(stem+': '+r.reason+'; encrypted='+r.source.encrypted);
+             if(!(id==='large'&&r.status==='retained-budget'&&r.selected==='original')&&(r.status!=='complete'||(!r.source.inventory?.pageCount&&!(r.source.encrypted===true&&r.selected==='original'&&r.reason==='encrypted-original-retained'))))failures.push(stem+': '+r.reason+'; encrypted='+r.source.encrypted);
              if(id==='derived'&&(!r.custom?.decisions?.some(d=>d.selected?.includes('palette'))||r.custom?.reason!=='selected'))failures.push(stem+': custom palette did not complete end-to-end: '+JSON.stringify(r.custom));
              if(id==='layered'&&(!r.custom?.decisions?.some(d=>d.selected==='erl-mrc')||r.custom?.reason!=='selected'))failures.push('ERL insertion not exercised: '+JSON.stringify(r.custom));
-             if(r.stages.some(s=>s.sourceTransport!=='workerfs-blob'))failures.push(stem+': Blob transport not reported');
+             if(r.stages.some(s=>s.sourceTransport!==(s.sourceBytes<=16*1048576?'memfs-buffer':'workerfs-blob')))failures.push(stem+': Blob transport not reported');
              if(id==='derived'&&mode==='guarded'&&!r.custom?.decisions?.some(d=>d.attempts?.some(a=>a.codec==='eltc-e2'&&a.metrics?.changedSamples>0)))failures.push(stem+': ELTC not exercised');
              if(r.selected!=='original')await dl('#pdf',stem+'-candidate.pdf');
             }

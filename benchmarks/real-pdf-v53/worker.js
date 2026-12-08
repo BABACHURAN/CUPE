@@ -10,7 +10,8 @@ self.onmessage=async({data:m})=>{
   wasmUrl=URL.createObjectURL(new Blob([m.wasm],{type:'application/wasm'}));
   q=await Module({locateFile:path=>{if(path!=='qpdf.wasm')throw Error('unexpected-engine-asset');return wasmUrl;}});
   if(!(m.input instanceof Blob)||!m.input.size||m.input.size>48*1048576||!q.WORKERFS)throw Error('workerfs-input-budget-or-unavailable');
-  q.FS.mkdir('/source');q.FS.mount(q.WORKERFS,{blobs:[{name:'in.pdf',data:m.input}]},'/source');
+  const sourceTransport=m.input.size<= (m.fastCapBytes??0)?'memfs-buffer':'workerfs-blob';
+  q.FS.mkdir('/source');if(sourceTransport==='memfs-buffer'){q.FS.writeFile('/source/in.pdf',new Uint8Array(await m.input.arrayBuffer()));}else{q.FS.mount(q.WORKERFS,{blobs:[{name:'in.pdf',data:m.input}]},'/source');}
   let args,out;
   if(m.phase==='inspect'){args=['--json','--json-stream-data=none','/source/in.pdf','/info.json'];out='/info.json';}
   else if(m.phase==='compress'){args=['--compress-streams=y','--decode-level=generalized','--recompress-flate','--compression-level=9','--object-streams=generate','/source/in.pdf','/out.pdf'];out='/out.pdf';}
@@ -20,9 +21,9 @@ self.onmessage=async({data:m})=>{
   else throw Error('invalid-phase');
   let code=0;try{const r=q.callMain(args);if(typeof r==='number')code=r;}catch(e){code=typeof e?.status==='number'?e.status:1;}
   if(code!==0)throw Error('qpdf-exit-'+code);
-  let result=null;if(out){const bytes=q.FS.readFile(out);const limit=m.phase==='inspect'?4*1048576:m.phase==='extract'?12*1048576:m.input.size;if(bytes.length<1||bytes.length>limit)throw Error('result-budget');result=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);}
+  let result=null;if(out){const limit=m.phase==='inspect'?(m.input.size>16*1048576?12:4)*1048576:m.phase==='extract'?12*1048576:m.input.size;const n=q.FS.stat(out).size;if(n<1||n>limit)throw Error(m.phase==='inspect'?'inspection-budget:'+n:'result-budget:'+n);const bytes=q.FS.readFile(out);result=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);}
   const wasmLinearBytes=q.HEAPU8?.buffer?.byteLength??null;
-  const metrics={sourceTransport:'workerfs-blob',sourceBytes:m.input.size,elapsedMs:performance.now()-start,wasmLinearBytes,workerHeapBytes:performance.memory?.usedJSHeapSize??null};
+  const metrics={sourceTransport,sourceBytes:m.input.size,elapsedMs:performance.now()-start,wasmLinearBytes,workerHeapBytes:performance.memory?.usedJSHeapSize??null};
   postMessage({ok:true,result,metrics},result?[result]:[]);
  }catch(e){postMessage({ok:false,error:String(e?.message??e).slice(0,180)});}
  finally{if(url)URL.revokeObjectURL(url);if(wasmUrl)URL.revokeObjectURL(wasmUrl);}
