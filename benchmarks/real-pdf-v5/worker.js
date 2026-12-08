@@ -1,12 +1,14 @@
 // Fresh classic worker for each phase. Reuse pinned QPDF WASM from Toolbox.
 // No network in worker; engine bytes supplied by main after SHA-256 verification.
 self.onmessage=async({data:m})=>{
- let url,q;const start=performance.now(),lines=[];let logBytes=0;
+ let url,wasmUrl,q;const start=performance.now(),lines=[];let logBytes=0;
  const log=(...s)=>{const t=s.map(String).join(' ');logBytes+=t.length;if(logBytes<=4096)lines.push(t);};
  try{
   console.log=console.error=log;url=URL.createObjectURL(new Blob([m.js],{type:'text/javascript'}));importScripts(url);
   if(typeof Module!=='function')throw Error('qpdf-module');
-  q=await Module({wasmBinary:new Uint8Array(m.wasm),print:log,printErr:log});
+  // This pinned Emscripten build does not support wasmBinary. Its locateFile hook is supported.
+  wasmUrl=URL.createObjectURL(new Blob([m.wasm],{type:'application/wasm'}));
+  q=await Module({locateFile:path=>{if(path!=='qpdf.wasm')throw Error('unexpected-engine-asset');return wasmUrl;}});
   q.FS.writeFile('/in.pdf',new Uint8Array(m.input));
   let args,out;
   if(m.phase==='inspect'){args=['--json','--json-stream-data=none','/in.pdf','/info.json'];out='/info.json';}
@@ -20,5 +22,5 @@ self.onmessage=async({data:m})=>{
   const metrics={elapsedMs:performance.now()-start,wasmLinearBytes,workerHeapBytes:performance.memory?.usedJSHeapSize??null};
   postMessage({ok:true,result,metrics},result?[result]:[]);
  }catch(e){postMessage({ok:false,error:String(e?.message??e).slice(0,180)});}
- finally{if(url)URL.revokeObjectURL(url);}
+ finally{if(url)URL.revokeObjectURL(url);if(wasmUrl)URL.revokeObjectURL(wasmUrl);}
 };

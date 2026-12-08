@@ -71,7 +71,8 @@ jobs:
             await page.locator('#setup').click();
             await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Engine ready'),null,{timeout:90000});
             await page.context().setOffline(true);
-            for(const id of ['nasa','usgs']){
+            const failures=[];
+            for(const id of ['usgs','nasa']){
               try{await access('/tmp/evidence/'+id+'.pdf');}catch{console.log('V5_SAMPLE_UNAVAILABLE',id);continue;}
               await page.locator('#file').setInputFiles('/tmp/evidence/'+id+'.pdf');
               await page.locator('#run').click();
@@ -80,10 +81,10 @@ jobs:
               await dl('#report',id+'.json');
               const report=JSON.parse(await readFile('/tmp/evidence/'+id+'.json','utf8'));
               console.log('V5_REAL_RESULT '+JSON.stringify({id,sourceUrl:(await readFile('/tmp/evidence/'+id+'.source.txt','utf8')).trim(),status:report.status,selected:report.selected,reason:report.reason,source:report.source.bytes,output:report.outputBytes,pages:report.source.inventory?.pageCount,filters:report.source.inventory?.filters,wallMs:report.wallMs}));
-              assert.equal(report.status,'complete',JSON.stringify(report));
-              assert.ok(report.source.inventory.pageCount>0);
+              if(report.status!=='complete'||!report.source.inventory?.pageCount){failures.push({id,status:report.status,reason:report.reason});continue;}
               if(report.selected==='qpdf-reference-candidate')await dl('#pdf',id+'-candidate.pdf');
             }
+            assert.deepEqual(failures,[]);
           }finally{await browser.close();}
           JS
           node benchmarks/large-pdf/v5-smoke.mjs
