@@ -15,6 +15,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Install browser and validators
         run: |
           set -euo pipefail
@@ -91,9 +94,10 @@ jobs:
       - name: Independent page and text checks for every candidate
         run: |
           set -euo pipefail
-          python -m pip install pymupdf==1.26.5 pypdfium2==4.30.0
+          python -m pip install pymupdf==1.26.5 pypdfium2==4.30.0 Pillow==11.3.0
           python - <<'PY'
           import pathlib,subprocess,fitz,pypdfium2 as p
+          from PIL import Image
           root=pathlib.Path('/tmp/evidence')
           for candidate in root.glob('*-candidate.pdf'):
               original=root/(candidate.stem.replace('-candidate','')+'.pdf')
@@ -104,6 +108,7 @@ jobs:
                   assert x.get_text()==y.get_text()
                   assert x.rect==y.rect
                   assert x.get_pixmap(dpi=100).samples==y.get_pixmap(dpi=100).samples
+              print('V5_MUPDF_TEXT_AND_RENDER_PASS',candidate.name,len(a),flush=True)
               c=p.PdfDocument(original);d=p.PdfDocument(candidate)
               assert len(c)==len(d)
               for i in range(len(c)):
