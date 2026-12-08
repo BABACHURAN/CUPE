@@ -115,6 +115,8 @@ jobs:
           PY
           python benchmarks/real-pdf-v59-general/mono-fixture.py
           qpdf --check /tmp/evidence/mono.pdf
+          pdfimages -list /tmp/evidence/mono.pdf
+          qpdf --json --json-stream-data=none /tmp/evidence/mono.pdf /tmp/evidence/mono-inspection.json
           sha256sum /tmp/evidence/*.pdf
           qpdf --check /tmp/evidence/predictor.pdf
           qpdf --check /tmp/evidence/jpeg.pdf

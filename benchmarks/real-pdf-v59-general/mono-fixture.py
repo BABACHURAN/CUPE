@@ -10,6 +10,7 @@ for i in range(5):
         if y%32<25:
             for x in range(8+y//9,w-10,32):a[y,x:x+5]=0
     a[4:50,5]=0
+    a[1:3,10+i*5:13+i*5]=0  # unique PNG prevents PyMuPDF object reuse
     if i==3:a=255-a
     im=Image.fromarray(a).convert('1',dither=Image.Dither.NONE)
     packed=im.tobytes()
