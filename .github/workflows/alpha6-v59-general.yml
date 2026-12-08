@@ -1,0 +1,265 @@
+name: Alpha 6 V5.9 ordinary PDF monochrome and adaptive codec tournament
+on:
+  push:
+    branches: [research-alpha6-unified-compression]
+    paths: ['.github/workflows/alpha6-v59-general.yml','src/pdf/v5/**','benchmarks/real-pdf-v59-general/**','test/v5-*.test.js']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-and-derived:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install validators and browser
+        run: |
+          set -euo pipefail
+          node --test test/v5-*.test.js
+          python -m pip install pymupdf==1.26.5 pypdfium2==4.30.0 Pillow==11.3.0 numpy==2.2.6 scikit-image==0.25.2
+          sudo apt-get update
+          sudo apt-get install -y qpdf poppler-utils
+          mkdir -p /tmp/evidence
+          cd benchmarks/large-pdf
+          base=https://raw.githubusercontent.com/BABACHURAN/chirags-toolbox/5624c662bf3d7289bf19c4ed0b282301d2525ed2
+          curl -fsSL "$base/package.json" -o package.json
+          curl -fsSL "$base/package-lock.json" -o package-lock.json
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Public real originals and explicitly derived route coverage fixture
+        run: |
+          set -euo pipefail
+          curl -fLsS --retry 2 --max-time 90 --max-filesize 16777216 'https://www.nasa.gov/wp-content/uploads/static/apollo50th/pdf/a11final-fltpln.pdf' -o /tmp/evidence/nasa.pdf
+          curl -fLsS --retry 2 --max-time 90 --max-filesize 16777216 'https://pubs.usgs.gov/fs/2015/3057/pdf/fs20153057.pdf' -o /tmp/evidence/usgs.pdf
+          if curl -fLsS --retry 1 --max-time 90 --max-filesize 16777216 'https://science.nasa.gov/wp-content/uploads/2023/09/Apollo_11.pdf' -o /tmp/evidence/press.pdf; then pdfinfo /tmp/evidence/press.pdf || rm -f /tmp/evidence/press.pdf; else rm -f /tmp/evidence/press.pdf; fi
+          python - <<'PY'
+          import fitz,numpy as np
+          from PIL import Image
+          import io
+          s=fitz.open('/tmp/evidence/nasa.pdf')
+          d=fitz.open()
+          # Derived, NOT an unchanged real-world benchmark. Actual printed page geometry/content
+          # is used to guarantee exercised simple grayscale Flate and exact palette routes.
+          for p in [2,3]:
+              pix=s[p].get_pixmap(dpi=90,colorspace=fitz.csGRAY)
+              a=np.frombuffer(pix.samples,dtype=np.uint8).reshape(pix.height,pix.width)
+              h,w=a.shape
+              a=np.where(a<180,32,240).astype(np.uint8)
+              if p==3:
+                  yy,xx=np.indices(a.shape)
+                  a=np.where(a==240,238+((xx*17+yy*13)%3),a).astype(np.uint8)
+              out=io.BytesIO();Image.fromarray(a).save(out,format='PNG')
+              page=d.new_page(width=s[p].rect.width,height=s[p].rect.height)
+              x=page.insert_image(page.rect,stream=out.getvalue())
+              d.update_stream(x,a.tobytes(),compress=False)
+              d.xref_set_key(x,'Filter','null')
+              d.xref_set_key(x,'DecodeParms','null')
+              # Remove explicit null entries by replacing dictionary with minimal admitted image.
+              d.update_object(x,f'<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /BitsPerComponent 8 /ColorSpace /DeviceGray /Length {w*h} >>')
+              d.update_stream(x,a.tobytes(),compress=False)
+          d.save('/tmp/evidence/derived.pdf',deflate=False)
+          PY
+          python - <<'PY'
+          import fitz,numpy as np,io
+          from PIL import Image
+          s=fitz.open('/tmp/evidence/nasa.pdf')
+          pix=s[3].get_pixmap(dpi=100,colorspace=fitz.csGRAY)
+          a=np.frombuffer(pix.samples,np.uint8).reshape(pix.height,pix.width)
+          h=a.shape[0]//8*8;w=a.shape[1]//8*8
+          # Derived adversarial route coverage: actual printed shapes + deliberately
+          # block-varying paper texture. NOT an untouched real source.
+          rng=np.random.default_rng(531)
+          paper=np.repeat(np.repeat(rng.integers(205,255,size=(h//8,w//8),dtype=np.uint8),8,axis=0),8,axis=1)
+          gray=np.where(a[:h,:w]<170,32,paper).astype(np.uint8)
+          out=io.BytesIO();Image.fromarray(gray).save(out,format='PNG')
+          doc=fitz.open();page=doc.new_page(width=w*72/100,height=h*72/100)
+          x=page.insert_image(page.rect,stream=out.getvalue())
+          doc.update_object(x,f'<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /BitsPerComponent 8 /ColorSpace /DeviceGray /Length {w*h} >>')
+          doc.update_stream(x,gray.tobytes(),compress=False)
+          doc.save('/tmp/evidence/layered.pdf',deflate=False)
+          PY
+          if curl -fLsS --retry 1 --max-time 120 --max-filesize 50331648 'https://pubs.usgs.gov/circ/1325/pdf/C1325_508.pdf' -o /tmp/evidence/large.pdf; then pdfinfo /tmp/evidence/large.pdf || rm -f /tmp/evidence/large.pdf; else rm -f /tmp/evidence/large.pdf; fi
+          python - <<'PY'
+          import fitz,numpy as np,io,zlib
+          from PIL import Image
+          s=fitz.open('/tmp/evidence/nasa.pdf');pix=s[3].get_pixmap(dpi=100,colorspace=fitz.csGRAY)
+          a=np.frombuffer(pix.samples,np.uint8).reshape(pix.height,pix.width);h,w=a.shape
+          rng=np.random.default_rng(540)
+          yy,xx=np.indices(a.shape)
+          paper=(234+(xx//80+yy//90)%8+rng.integers(0,3,size=a.shape)).astype(np.uint8)
+          gray=np.where(a<180,30,paper).astype(np.uint8)
+          doc=fitz.open();page=doc.new_page(width=w*72/100,height=h*72/100)
+          buf=io.BytesIO();Image.fromarray(gray).save(buf,format='PNG')
+          x=page.insert_image(page.rect,stream=buf.getvalue())
+          row=np.empty((h,w+1),dtype=np.uint8);row[:,0]=1;row[:,1]=gray[:,0];row[:,2:]=gray[:,1:]-gray[:,:-1]
+          packed=zlib.compress(row.tobytes(),level=1)
+          doc.update_stream(x,packed,compress=False)
+          doc.update_object(x,f'<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /BitsPerComponent 8 /ColorSpace /DeviceGray /Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 1 /BitsPerComponent 8 /Columns {w} >> /Length {len(packed)} >>')
+          doc.save('/tmp/evidence/predictor.pdf',deflate=False)
+          doc=fitz.open();page=doc.new_page(width=w*72/100,height=h*72/100)
+          buf=io.BytesIO();Image.fromarray(gray).save(buf,format='JPEG',quality=97)
+          jpg=buf.getvalue()
+          x=page.insert_image(page.rect,stream=jpg)
+          # PyMuPDF may serialize DeviceGray as an indirect colorspace. Explicitly
+          # make this fixture's simple, direct grayscale admission contract true.
+          assert doc.xref_stream_raw(x)==jpg
+          doc.update_object(x,f'<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /BitsPerComponent 8 /ColorSpace /DeviceGray /Filter /DCTDecode /Length {len(jpg)} >>')
+          assert doc.xref_stream_raw(x)==jpg
+          doc.save('/tmp/evidence/jpeg.pdf',deflate=False)
+          PY
+          python benchmarks/real-pdf-v59-general/mono-fixture.py
+          qpdf --check /tmp/evidence/mono.pdf
+          sha256sum /tmp/evidence/*.pdf
+          qpdf --check /tmp/evidence/predictor.pdf
+          qpdf --check /tmp/evidence/jpeg.pdf
+          pdfimages -list /tmp/evidence/jpeg.pdf
+          qpdf --check /tmp/evidence/derived.pdf
+      - name: Browser benchmark offline after engine setup
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8080 --bind 127.0.0.1 >/tmp/server.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/benchmarks/real-pdf-v59-general/ >/dev/null && break; sleep 1; done
+          cat > benchmarks/large-pdf/v59-general-smoke.mjs <<'JS'
+          import {chromium} from '@playwright/test';
+          import {readFile,access} from 'node:fs/promises';
+          import {createHash} from 'node:crypto';
+          import assert from 'node:assert/strict';
+          const browser=await chromium.launch({headless:true});
+          try{
+           const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
+           await page.addInitScript(()=>Object.defineProperty(navigator,'deviceMemory',{get:()=>4,configurable:true}));
+           const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+           await page.goto('http://127.0.0.1:8080/benchmarks/real-pdf-v59-general/');
+           await page.locator('#setup').click();
+           await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Engine ready'),null,{timeout:90000});
+           await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+           await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+           await page.context().setOffline(true);
+           const failures=[];
+           for(const id of ['mono','derived','layered','predictor','jpeg','nasa','usgs','press','large']){
+            try{await access('/tmp/evidence/'+id+'.pdf');}catch{if(id==='press'||id==='large'){console.log('OPTIONAL_SAMPLE_UNAVAILABLE',id);continue;}throw Error('Missing '+id);}
+            for(const mode of ['layered','predictor','jpeg'].includes(id)?['layered']:['large','mono'].includes(id)?['exact']:['exact','guarded']){
+             await page.locator('#large').setChecked(id==='large');
+             await page.locator('#profile').selectOption(mode);
+             await page.locator('#file').setInputFiles('/tmp/evidence/'+id+'.pdf');
+             await page.locator('#run').click();
+             await page.waitForFunction(()=>!document.querySelector('#report').disabled,null,{timeout:360000});
+             const dl=async(sel,name)=>{const p=page.waitForEvent('download');await page.locator(sel).click();await(await p).saveAs('/tmp/evidence/'+name);};
+             const stem=id+'-'+mode;await dl('#report',stem+'.json');
+             const r=JSON.parse(await readFile('/tmp/evidence/'+stem+'.json','utf8'));
+             console.log('V59_GENERAL_RESULT '+JSON.stringify({id,mode,status:r.status,reason:r.reason,source:r.source.bytes,output:r.outputBytes,selected:r.selected,reference:r.reference,custom:r.custom,wallMs:r.wallMs}));
+             if(!(id==='large'&&r.status==='retained-budget'&&r.selected==='original')&&(r.status!=='complete'||(!r.source.inventory?.pageCount&&!(r.source.encrypted===true&&r.selected==='original'&&r.reason==='encrypted-original-retained'))))failures.push(stem+': '+r.reason+'; encrypted='+r.source.encrypted);
+             if(id==='mono'&&(r.custom?.totalMonoEligible!==5||r.custom?.decisions?.filter(d=>d.attempts?.some(a=>a.codec==='packed-flate')).length!==5||r.custom?.reason!=='selected'))failures.push('Monochrome extraction/decoding or selection not exercised: '+JSON.stringify(r.custom));
+             if(id==='derived'&&(!r.custom?.decisions?.some(d=>d.selected!=='original')||r.custom?.reason!=='selected'))failures.push(stem+': custom palette did not complete end-to-end: '+JSON.stringify(r.custom));
+             if(id==='layered'&&!r.custom?.decisions?.some(d=>d.attempts?.some(a=>a.codec==='erl-fused')))failures.push('Fused ERL audit not exercised: '+JSON.stringify(r.custom));
+             if(id==='predictor'&&!r.custom?.decisions?.some(d=>d.attempts?.some(a=>a.codec==='spatial-tone-e2'&&a.metrics?.changedSamples>0)))failures.push('Predictor decode and spatial tone audit not exercised: '+JSON.stringify(r.custom));
+             if(id==='jpeg'&&!r.custom?.decisions?.some(d=>d.attempts?.some(a=>a.codec==='exact-flate')))failures.push('JPEG decode audit not exercised: '+JSON.stringify(r.custom));
+             if(r.custom?.decisions?.some(d=>d.selected==='erl-mrc'))failures.push('Quarantined Form selected');
+             if(r.source.sha256!==createHash('sha256').update(await readFile('/tmp/evidence/'+id+'.pdf')).digest('hex'))failures.push(stem+': source hash mismatch');
+             if(r.stages.some(s=>s.sourceTransport!==(s.sourceBytes<=16*1048576?'memfs-buffer':'workerfs-blob')))failures.push(stem+': Blob transport not reported');
+             if(id==='derived'&&(r.custom?.extraction?.calls!==1||r.custom?.extraction?.fallbacks!==0))failures.push(stem+': expected one extraction for two images: '+JSON.stringify(r.custom?.extraction));
+             if(id==='derived'&&mode==='guarded'&&!r.custom?.decisions?.some(d=>d.attempts?.some(a=>a.codec==='eltc-e2'&&a.metrics?.changedSamples>0)))failures.push(stem+': ELTC not exercised');
+             if(r.selected!=='original')await dl('#pdf',stem+'-candidate.pdf');
+            }
+           }
+           assert.deepEqual(errors,[]);assert.deepEqual(failures,[]);
+          }finally{await browser.close();}
+          JS
+          node benchmarks/large-pdf/v59-general-smoke.mjs
+      - name: Independent quality gates for every output
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import pathlib,subprocess,json,fitz,pypdfium2 as pdfium,numpy as np
+          from skimage.metrics import structural_similarity
+          root=pathlib.Path('/tmp/evidence')
+          for dst in root.glob('*-candidate.pdf'):
+              stem=dst.stem.removesuffix('-candidate')
+              id,mode=stem.rsplit('-',1)
+              report=json.loads((root/(stem+'.json')).read_text())
+              src=root/(id+'.pdf')
+              assert dst.stat().st_size<src.stat().st_size
+              subprocess.run(['qpdf','--check',str(dst)],check=True)
+              exact=report['selected']=='qpdf-reference-candidate' or all(d.get('exact',True) for d in report['custom']['decisions'] if d.get('selected')!='original')
+              a=fitz.open(src);b=fitz.open(dst);c=pdfium.PdfDocument(src);d=pdfium.PdfDocument(dst)
+              assert len(a)==len(b)==len(c)==len(d)
+              layered=report['selected']=='cupe-embedded-candidate' and any(z.get('selected')=='erl-mrc' for z in report['custom']['decisions'])
+              palette_exact=exact and not layered and report['selected']=='cupe-embedded-candidate' and any(z.get('selected')=='exact-palette' for z in report['custom']['decisions'])
+              # Indexed color images are sample-exact but some renderers use different
+              # resampling kernels for Indexed versus DeviceGray/RGB. Independently
+              # require native RGB sample equality in BOTH decoders before evaluating
+              # scaled-render variance. Do not relax byte parity for QPDF/exact Flate.
+              if palette_exact:
+                  for i in range(len(a)):
+                      ma={im[7]:im[0] for im in a[i].get_images(full=True)}
+                      mb={im[7]:im[0] for im in b[i].get_images(full=True)}
+                      assert ma.keys()==mb.keys(),(stem,i,'image-resource-names')
+                      for name in ma:
+                          pa=fitz.Pixmap(a,ma[name]);pb=fitz.Pixmap(b,mb[name])
+                          if pa.colorspace.n!=3:pa=fitz.Pixmap(fitz.csRGB,pa)
+                          if pb.colorspace.n!=3:pb=fitz.Pixmap(fitz.csRGB,pb)
+                          assert (pa.width,pa.height,pa.samples)==(pb.width,pb.height,pb.samples),(stem,i,'mupdf-native')
+                      pa=c[i];pb=d[i]
+                      ia=list(pa.get_objects(filter=[pdfium.raw.FPDF_PAGEOBJ_IMAGE]))
+                      ib=list(pb.get_objects(filter=[pdfium.raw.FPDF_PAGEOBJ_IMAGE]))
+                      assert len(ia)==len(ib),(stem,i,'pdfium-image-count')
+                      for xa,xb in zip(ia,ib):
+                          ra=xa.get_bitmap(render=False);rb=xb.get_bitmap(render=False)
+                          va=ra.to_pil().convert('RGB');vb=rb.to_pil().convert('RGB')
+                          assert va.size==vb.size and va.tobytes()==vb.tobytes(),(stem,i,'pdfium-native')
+                          ra.close();rb.close()
+                      pa.close();pb.close()
+                  print('V59_GENERAL_NATIVE_SAMPLE_PARITY_PASS',stem,len(a),flush=True)
+              worst=0;minssim=1.;minpsnr=100.
+              for i in range(len(a)):
+                  x,y=a[i],b[i];assert x.get_text()==y.get_text();assert x.rect==y.rect and x.rotation==y.rotation
+                  for engine in ('mupdf','pdfium'):
+                      if engine=='mupdf':
+                          p=x.get_pixmap(dpi=100,colorspace=fitz.csRGB);q=y.get_pixmap(dpi=100,colorspace=fitz.csRGB)
+                          A=np.frombuffer(p.samples,np.uint8).reshape(p.height,p.width,3);B=np.frombuffer(q.samples,np.uint8).reshape(q.height,q.width,3)
+                      else:
+                          p=c[i];q=d[i];r=p.render(scale=100/72);s=q.render(scale=100/72)
+                          A=np.asarray(r.to_pil().convert('RGB'));B=np.asarray(s.to_pil().convert('RGB'));r.close();s.close();p.close();q.close()
+                      assert A.shape==B.shape
+                      e=A.astype(np.int16)-B.astype(np.int16);mx=int(np.abs(e).max());worst=max(worst,mx)
+                      if exact and not palette_exact:assert mx==0,(stem,i,engine,mx)
+                      elif mx:
+                          mse=np.mean(e.astype(np.float64)**2);psnr=10*np.log10(255**2/mse)
+                          ssim=structural_similarity(A,B,data_range=255,channel_axis=2,gaussian_weights=True)
+                          minssim=min(minssim,ssim);minpsnr=min(minpsnr,psnr)
+                          if palette_exact:assert mx<=8 and psnr>=45 and ssim>=.995,(stem,i,engine,mx,psnr,ssim)
+                          else:assert mx<=8 and psnr>=40 and ssim>=.98,(stem,i,engine,mx,psnr,ssim)
+              if id in ('mono','derived','layered','predictor','jpeg'):
+                  # Additional scaled test for every small route-coverage fixture.
+                  for i in range(len(a)):
+                      for engine in ('mupdf','pdfium'):
+                          if engine=='mupdf':
+                              p=a[i].get_pixmap(dpi=150,colorspace=fitz.csRGB);q=b[i].get_pixmap(dpi=150,colorspace=fitz.csRGB)
+                              A=np.frombuffer(p.samples,np.uint8).reshape(p.height,p.width,3);B=np.frombuffer(q.samples,np.uint8).reshape(q.height,q.width,3)
+                          else:
+                              p=c[i];q=d[i];r=p.render(scale=150/72);s=q.render(scale=150/72)
+                              A=np.asarray(r.to_pil().convert('RGB'));B=np.asarray(s.to_pil().convert('RGB'));r.close();s.close();p.close();q.close()
+                          assert A.shape==B.shape
+                          e=A.astype(np.int16)-B.astype(np.int16);mx=int(np.abs(e).max())
+                          if mx:
+                              mse=np.mean(e.astype(np.float64)**2);psnr=10*np.log10(255**2/mse);ssim=structural_similarity(A,B,data_range=255,channel_axis=2,gaussian_weights=True)
+                              if exact and not palette_exact:assert mx==0,(stem,i,engine,'150dpi',mx)
+                              elif palette_exact:assert mx<=8 and psnr>=45 and ssim>=.995,(stem,i,engine,'150dpi',mx,psnr,ssim)
+                              else:assert mx<=8 and psnr>=40 and ssim>=.98,(stem,i,engine,'150dpi',mx,psnr,ssim)
+                  print('V59_GENERAL_ADDITIONAL_SCALED_PASS',stem,flush=True)
+              print('V59_GENERAL_EXTERNAL_PASS',stem,'sample_exact',exact,'indexed_scaled_variance',palette_exact,'pages',len(a),'worst',worst,'minssim',minssim,'minpsnr',minpsnr,flush=True)
+              a.close();b.close();c.close();d.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v59-general-reports
+          path: /tmp/evidence/*.json
