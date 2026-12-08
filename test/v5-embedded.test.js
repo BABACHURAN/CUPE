@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {eligibleImages} from '../src/pdf/v5/embedded.js';
+const fixture=()=>({qpdf:[{}, {'obj:3 0 R':{value:{'/XObject':{'/Im0':'5 0 R'}}},'obj:5 0 R':{stream:{dict:{'/Type':'/XObject','/Subtype':'/Image','/Width':100,'/Height':100,'/BitsPerComponent':8,'/ColorSpace':'/DeviceGray'}}}}]});
+test('named image reference is admitted, mask/other references fail closed',()=>{let j=fixture();assert.equal(eligibleImages(j).images[0]?.id,'obj:5 0 R');j.qpdf[1]['obj:7 0 R']={value:{'/SMask':'5 0 R'}};assert.equal(eligibleImages(j).images.length,0);});

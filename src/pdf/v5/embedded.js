@@ -3,7 +3,7 @@ import {edgeToneLimits} from './edge-tone.js';
 const allowed=new Set(['/Type','/Subtype','/Width','/Height','/BitsPerComponent','/ColorSpace','/Filter','/Length','/Name','/Interpolate']);
 export function eligibleImages(j,{guarded=false,maxImages=8}={}){
  const candidates=[],skipped={},refs=new Map();
- function walk(v,inXObject=false,depth=0){if(depth>64)throw Error('reference-depth');if(typeof v==='string'&&/^[1-9]\\d* 0 R$/.test(v)){const r=refs.get(v)??{good:0,bad:0};r[inXObject?'good':'bad']++;refs.set(v,r);}else if(Array.isArray(v)){for(const x of v)walk(x,false,depth+1);}else if(v&&typeof v==='object'){for(const [k,x] of Object.entries(v))walk(x,k==='/XObject'||(inXObject&&typeof x==='string'),depth+1);}}
+ function walk(v,inXObject=false,depth=0){if(depth>64)throw Error('reference-depth');if(typeof v==='string'&&/^[1-9][0-9]* 0 R$/.test(v)){const r=refs.get(v)??{good:0,bad:0};r[inXObject?'good':'bad']++;refs.set(v,r);}else if(Array.isArray(v)){for(const x of v)walk(x,false,depth+1);}else if(v&&typeof v==='object'){for(const [k,x] of Object.entries(v))walk(x,k==='/XObject'||(inXObject&&typeof x==='string'),depth+1);}}
  for(const obj of Object.values(j?.qpdf?.[1]??{}))walk(obj);const skip=k=>skipped[k]=(skipped[k]??0)+1;
  for(const [id,obj] of Object.entries(j?.qpdf?.[1]??{})){const d=obj?.stream?.dict;if(d?.['/Subtype']!=='/Image')continue;
   if(!/^obj:[1-9]\d* 0 R$/.test(id)||Object.keys(d).some(k=>!allowed.has(k))){skip('complex-dictionary');continue;}

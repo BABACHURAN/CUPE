@@ -86,6 +86,8 @@ jobs:
            await page.goto('http://127.0.0.1:8080/benchmarks/real-pdf-v52/');
            await page.locator('#setup').click();
            await page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Engine ready'),null,{timeout:90000});
+           await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+           await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
            await page.context().setOffline(true);
            const failures=[];
            for(const id of ['derived','nasa','usgs','press']){
@@ -99,7 +101,7 @@ jobs:
              const stem=id+'-'+mode;await dl('#report',stem+'.json');
              const r=JSON.parse(await readFile('/tmp/evidence/'+stem+'.json','utf8'));
              console.log('V52_RESULT '+JSON.stringify({id,mode,status:r.status,reason:r.reason,source:r.source.bytes,output:r.outputBytes,selected:r.selected,reference:r.reference,custom:r.custom,wallMs:r.wallMs}));
-             if(r.status!=='complete'||!r.source.inventory?.pageCount)failures.push(stem+': '+r.reason);
+             if(r.status!=='complete'||(!r.source.inventory?.pageCount&&!(r.source.encrypted===true&&r.selected==='original'&&r.reason==='encrypted-original-retained')))failures.push(stem+': '+r.reason+'; encrypted='+r.source.encrypted);
              if(id==='derived'&&(!r.custom?.decisions?.some(d=>d.selected?.includes('palette'))||r.custom?.reason!=='selected'))failures.push(stem+': custom palette did not complete end-to-end: '+JSON.stringify(r.custom));
              if(id==='derived'&&mode==='guarded'&&!r.custom?.decisions?.some(d=>d.attempts?.some(a=>a.codec==='eltc-e2'&&a.metrics?.changedSamples>0)))failures.push(stem+': ELTC not exercised');
              if(r.selected!=='original')await dl('#pdf',stem+'-candidate.pdf');

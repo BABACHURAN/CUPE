@@ -36,7 +36,9 @@ $('run').onclick=async()=>{const file=$('file').files[0];if(busy||!assets||!file
  try{
   const header=new TextDecoder().decode(await file.slice(0,8).arrayBuffer());if(!header.startsWith('%PDF-'))throw Error('not-pdf');
   report.source.sha256=await hash(await file.arrayBuffer());signal.throwIfAborted();
-  const originalJson=await inspectRaw(file,'Inspect original'),a=inspectPdfJson(originalJson);report.source.inventory=a;
+  const originalJson=await inspectRaw(file,'Inspect original');report.source.encrypted=originalJson.encrypt?.encrypted??null;
+  if(report.source.encrypted===true){report.reason='encrypted-original-retained';report.status='complete';status('Encrypted document: original retained.');return;}
+  const a=inspectPdfJson(originalJson);report.source.inventory=a;
   if(a.protectedFeatures.length){report.reason='protected-or-complex-features';}
   else{
    await run('check',file,'Check original structure');
