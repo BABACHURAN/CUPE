@@ -1,0 +1,29 @@
+// Fresh classic worker for each phase. Reuse pinned QPDF WASM from Toolbox.
+// No network in worker; engine bytes supplied by main after SHA-256 verification.
+self.onmessage=async({data:m})=>{
+ let url,wasmUrl,q;const start=performance.now(),lines=[];let logBytes=0;
+ const log=(...s)=>{const t=s.map(String).join(' ');logBytes+=t.length;if(logBytes<=4096)lines.push(t);};
+ try{
+  console.log=console.error=log;url=URL.createObjectURL(new Blob([m.js],{type:'text/javascript'}));importScripts(url);
+  if(typeof Module!=='function')throw Error('qpdf-module');
+  // This pinned Emscripten build does not support wasmBinary. Its locateFile hook is supported.
+  wasmUrl=URL.createObjectURL(new Blob([m.wasm],{type:'application/wasm'}));
+  q=await Module({locateFile:path=>{if(path!=='qpdf.wasm')throw Error('unexpected-engine-asset');return wasmUrl;}});
+  if(!(m.input instanceof Blob)||!m.input.size||m.input.size>48*1048576||!q.WORKERFS)throw Error('workerfs-input-budget-or-unavailable');
+  q.FS.mkdir('/source');q.FS.mount(q.WORKERFS,{blobs:[{name:'in.pdf',data:m.input}]},'/source');
+  let args,out;
+  if(m.phase==='inspect'){args=['--json','--json-stream-data=none','/source/in.pdf','/info.json'];out='/info.json';}
+  else if(m.phase==='compress'){args=['--compress-streams=y','--decode-level=generalized','--recompress-flate','--compression-level=9','--object-streams=generate','/source/in.pdf','/out.pdf'];out='/out.pdf';}
+  else if(m.phase==='extract'){if(!/^obj:[1-9][0-9]* 0 R$/.test(m.objectId))throw Error('object-id');args=['--json-output=2','--json-stream-data=inline','--decode-level=none','--json-object='+m.objectId.split(' ')[0].slice(4),'/source/in.pdf','/info.json'];out='/info.json';}
+  else if(m.phase==='patch'){if(typeof m.patch!=='string'||m.patch.length>8*1048576)throw Error('patch-budget');q.FS.writeFile('/patch.json',new TextEncoder().encode(m.patch));args=['--update-from-json=/patch.json','--min-version=1.4','--stream-data=preserve','--object-streams=generate','/source/in.pdf','/out.pdf'];out='/out.pdf';}
+  else if(m.phase==='check'){args=['--check','/source/in.pdf'];}
+  else throw Error('invalid-phase');
+  let code=0;try{const r=q.callMain(args);if(typeof r==='number')code=r;}catch(e){code=typeof e?.status==='number'?e.status:1;}
+  if(code!==0)throw Error('qpdf-exit-'+code);
+  let result=null;if(out){const bytes=q.FS.readFile(out);const limit=m.phase==='inspect'?4*1048576:m.phase==='extract'?12*1048576:m.input.size;if(bytes.length<1||bytes.length>limit)throw Error('result-budget');result=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);}
+  const wasmLinearBytes=q.HEAPU8?.buffer?.byteLength??null;
+  const metrics={sourceTransport:'workerfs-blob',sourceBytes:m.input.size,elapsedMs:performance.now()-start,wasmLinearBytes,workerHeapBytes:performance.memory?.usedJSHeapSize??null};
+  postMessage({ok:true,result,metrics},result?[result]:[]);
+ }catch(e){postMessage({ok:false,error:String(e?.message??e).slice(0,180)});}
+ finally{if(url)URL.revokeObjectURL(url);if(wasmUrl)URL.revokeObjectURL(wasmUrl);}
+};
