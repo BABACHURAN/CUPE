@@ -34,7 +34,7 @@ export function createP32Driver(policy={}){
     async process(item,ctx){
       const p=plan(item,config);ctx.check();
       if(p.route==='direct')return runP32Bytes(item,{signal:ctx.signal});
-      const buffer=item.gray.slice().buffer;
+      const buffer=new Uint8Array(item.gray).buffer;
       return new Uint8Array(await ctx.worker({buffer,w:item.w,h:item.h,radius:item.radius,k:item.k,R:item.R},{transfer:[buffer],timeoutMs:120000}));
     },
     verify(item,bytes){
