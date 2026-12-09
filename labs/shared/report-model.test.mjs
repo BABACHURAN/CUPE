@@ -1,0 +1,18 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {normalize,unpack,compare} from './report-model.mjs';
+const pdf={"revision":"muse-v5107-c18-hosted-preview-1","status":"complete","profile":"exact","jpegProfile":"lossless","allowGrayscale":false,"source":{"bytes":10955047,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","inventory":{"pageCount":340}},"outputBytes":9882424,"wallMs":36710,"memory":{"peakObservedPageHeapBytes":49658276},"device":{"deviceMemoryGiB":4,"logicalCores":8}},scan={"engine":"R16","mode":"fine-text","input":{"name":"doc.jpg","bytes":1000,"width":3072,"height":4080,"corners":[[0,0],[3071,0],[3071,4079],[0,4079]]},"status":"complete","elapsedThroughWorkerMs":4533,"estimatedBytes":62914560,"outputBytes":15680000},core={"version":"Core C18 browser API lab","backend":"opfs","artifactBytes":1048576,"rows":[{"result":"PASS"},{"result":"PASS"},{"result":"PASS"},{"result":"PASS"},{"result":"PASS"},{"result":"PASS"},{"result":"PASS"}],"cancelled":false};
+test("PDF bytes and timing",()=>assert.ok((()=>normalize(pdf).elapsedMs===36710&&normalize(pdf).heapBytes===49658276)()));
+test("Scanner estimates kept distinct",()=>assert.ok((()=>normalize(scan).estimatedBytes===62914560&&normalize(scan).heapBytes===null)()));
+test("Core success count",()=>assert.ok((()=>normalize(core).passes===7&&normalize(core).status==="complete")()));
+test("Core incomplete not passed",()=>assert.ok((()=>normalize({...core,rows:core.rows.slice(0,3)}).status==="incomplete")()));
+test("Matched PDF",()=>assert.ok((()=>compare(normalize(pdf),normalize({...pdf,retention:"c18-opfs-experimental"}),true).matched)()));
+test("Unconfirmed device",()=>assert.ok((()=>!compare(normalize(pdf),normalize(pdf)).matched)()));
+test("Different source",()=>assert.ok((()=>!compare(normalize(pdf),normalize({...pdf,source:{...pdf.source,sha256:"b".repeat(64)}}),true).matched)()));
+test("Legacy settings",()=>assert.ok((()=>!compare(normalize(pdf),normalize({...pdf,jpegProfile:undefined,allowGrayscale:undefined}),true).matched)()));
+test("Scanner lacking hash",()=>assert.ok((()=>!compare(normalize(scan),normalize(scan),true).matched)()));
+test("Session not matched",()=>assert.ok((()=>normalize(unpack({lab:"real-pdf-v5107-general",revision:"v",runs:[{sourceBytes:10,wallMs:12,status:"complete"}]})[0]).kind==="pdf-summary")()));
+test("Cancelled PDF",()=>assert.ok((()=>!compare(normalize(pdf),normalize({...pdf,status:"cancelled"}),true).matched)()));
+test("Reject unrelated",()=>assert.ok((()=>{try{normalize({hello:1});return false}catch{return true}})()));
+test("Missing values not zero",()=>assert.ok((()=>normalize({...pdf,memory:{}}).heapBytes===null)()));
+test("Backup unpack",()=>assert.ok((()=>unpack({schema:"cupe-benchmark-export-v1",reports:[pdf]}).length===1)()));
