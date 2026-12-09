@@ -1,4 +1,5 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {Worker} from 'node:worker_threads';import {access} from 'node:fs/promises';
+import test from 'node:test';import assert from 'node:assert/strict';
+import {Worker} from 'node:worker_threads';import {access} from 'node:fs/promises';
 import {createPipelineRuntime} from './pipeline-runtime.mjs';import {createRasterDriver} from './pipeline-kernels.mjs';
 import {memoryBackend} from './temp-store.mjs';import {diskBackend} from './node-storage.mjs';
 const factory=()=>new Worker(new URL('./pipeline-worker.mjs',import.meta.url));
