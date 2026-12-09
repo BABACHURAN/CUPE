@@ -2,23 +2,25 @@ import {createBudget,runBounded} from './bounded-runtime.mjs';
 import {createBufferPool} from './buffer-pool.mjs';
 import {createWorkerPool} from './worker-pool.mjs';
 import {createTempStore} from './temp-store.mjs';
+import {deliverOutput} from './artifact-stream.mjs';
 
 // R6: one job at a time; sequential staging (R5 is exclusive). Resources
 // are job-scoped, not global. Driver estimates exclude fixed scratch/storage
 // partitions; include all other live input, output and worker allocations.
 // Driver/sink are trusted cooperative adapters, not a memory sandbox.
 export function createPipelineRuntime({budgetBytes,scratchBytes,storageBytes,chunkBytes=256*1024,
-  maxStageBytes=64*1024*1024,backendFactory,workerFactory,reuse=true}={}) {
+  maxStageBytes=64*1024*1024,backendFactory,workerFactory,reuse=true,staging='always'}={}) {
   for(const n of [budgetBytes,scratchBytes,storageBytes,chunkBytes,maxStageBytes])
     if(!Number.isSafeInteger(n)||n<1)throw new RangeError('Invalid pipeline limit');
   if(scratchBytes>=budgetBytes||storageBytes>=budgetBytes-scratchBytes||chunkBytes>storageBytes)
     throw new RangeError('Invalid partitions');
-  if(typeof backendFactory!=='function'||typeof workerFactory!=='function')throw new TypeError('Factories required');
+  if(!['always','direct'].includes(staging))throw RangeError('Invalid staging policy');
+  if((staging==='always'&&typeof backendFactory!=='function')||typeof workerFactory!=='function')throw new TypeError('Factories required');
   let active=false,poisoned=false;
   const taskCapacity=budgetBytes-scratchBytes-storageBytes;
   return {async runJob({items,driver,sink,signal}={}){
     if(active||poisoned)throw new Error('Runtime busy or poisoned');
-    for(const [object,methods] of [[driver,['estimate','process','verify']],[sink,['write','commit','rollback']]])
+    for(const [object,methods] of [[driver,['estimate','process']],[sink,['write','commit','rollback']]])
       if(!object||methods.some(m=>typeof object[m]!=='function'))throw new TypeError('Invalid driver or transactional sink');
     signal?.throwIfAborted();active=true;
     const root=createBudget(budgetBytes),scratchBudget=createBudget(scratchBytes),storageBudget=createBudget(storageBytes);
@@ -29,21 +31,27 @@ export function createPipelineRuntime({budgetBytes,scratchBytes,storageBytes,chu
     try {
       pool=createBufferPool({budget:scratchBudget,maxCachedBytes:reuse?scratchBytes:0,maxPooledBytes:scratchBytes});
       workers=createWorkerPool({factory:workerFactory,size:1,reuse});
-      backend=await backendFactory();
-      store=createTempStore({budget:storageBudget,backend,maxBytes:maxStageBytes,chunkBytes});
+      if(staging==='always'){backend=await backendFactory();
+      store=createTempStore({budget:storageBudget,backend,maxBytes:maxStageBytes,chunkBytes});}
       check();
       schedule=await runBounded(items,{budget:root,concurrency:1,signal,
         estimate(item){const n=driver.estimate(item);if(!Number.isSafeInteger(n)||n<1||n>taskCapacity)throw new RangeError('Task exceeds pipeline partition');return n;},
         async run(item,{index,reservedBytes}){
           const ctx={index,signal,check,reservedBytes,pool,worker:(payload,opts={})=>workers.run(payload,{...opts,signal})};
           check();const output=await driver.process(item,ctx);check();
-          if(!(output instanceof Uint8Array)||output.byteLength>reservedBytes||output.byteLength>maxStageBytes)throw new RangeError('Invalid or oversized driver output');
-          if(await driver.verify(item,output,ctx)!==true)throw new Error('Driver verification failed');check();
           const name=`item-${index}.bin`;
-          function* chunks(){for(let i=0;i<output.length;i+=chunkBytes)yield output.subarray(i,i+chunkBytes);}
-          await store.put(name,chunks(),{signal});
-          await store.read(name,chunk=>sink.write(chunk,{index,signal}),{signal});
-          await store.remove(name);outputBytes+=output.byteLength;return output.byteLength;
+          let source,verifier,limit=maxStageBytes;
+          if(output instanceof Uint8Array){
+            if(output.byteLength>reservedBytes||output.byteLength>limit)throw new RangeError('Invalid or oversized driver output');
+            if(await driver.verify(item,output,ctx)!==true)throw new Error('Driver verification failed');check();
+            source=(function*(){for(let i=0;i<output.length;i+=chunkBytes)yield output.subarray(i,i+chunkBytes);})();
+            verifier={update(){},finish(){return true;}};
+          }else{
+            if(!output||typeof output[Symbol.asyncIterator]!=='function'||typeof driver.streamVerifier!=='function')throw TypeError('Stream and verifier required');
+            source=output;verifier=await driver.streamVerifier(item,ctx);
+          }
+          const bytes=await deliverOutput({source,limit,chunkBytes,signal,verifier,store,name,sink:chunk=>sink.write(chunk,{index,signal})});
+          outputBytes+=bytes;return bytes;
         }
       });
     }catch(e){failed=true;primary=e;}
