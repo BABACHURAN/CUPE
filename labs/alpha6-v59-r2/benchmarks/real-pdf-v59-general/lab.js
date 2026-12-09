@@ -96,3 +96,6 @@ $('run').onclick=async()=>{const file=$('file').files[0];if(busy||!assets||!file
 };
 $('cancel').onclick=()=>controller?.abort();$('pdf').onclick=()=>output&&save(output,'cupe-v59-general-candidate.pdf');$('report').onclick=()=>report&&save(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),'cupe-v59-general-real-'+Date.now()+'.json');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});sync();
+
+// Shared history UI; optional and isolated from engine execution.
+void import('../../../../labs/shared/history-ui.js').then(({bindHistory})=>bindHistory(()=>busy?null:report)).catch(()=>{const s=document.getElementById('historyStatus');if(s)s.textContent='History integration unavailable; JSON export still works.';});

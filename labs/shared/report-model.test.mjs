@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {normalize,unpack,compare} from './report-model.mjs';
+import {normalize,unpack,compare} from './report-model.js';
 const pdf={"revision":"muse-v5107-c18-hosted-preview-1","status":"complete","profile":"exact","jpegProfile":"lossless","allowGrayscale":false,"source":{"bytes":10955047,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","inventory":{"pageCount":340}},"outputBytes":9882424,"wallMs":36710,"memory":{"peakObservedPageHeapBytes":49658276},"device":{"deviceMemoryGiB":4,"logicalCores":8}},scan={"engine":"R16","mode":"fine-text","input":{"name":"doc.jpg","bytes":1000,"width":3072,"height":4080,"corners":[[0,0],[3071,0],[3071,4079],[0,4079]]},"status":"complete","elapsedThroughWorkerMs":4533,"estimatedBytes":62914560,"outputBytes":15680000},core={"version":"Core C18 browser API lab","backend":"opfs","artifactBytes":1048576,"rows":[{"result":"PASS"},{"result":"PASS"},{"result":"PASS"},{"result":"PASS"},{"result":"PASS"},{"result":"PASS"},{"result":"PASS"}],"cancelled":false};
 test("PDF bytes and timing",()=>assert.ok((()=>normalize(pdf).elapsedMs===36710&&normalize(pdf).heapBytes===49658276)()));
 test("Scanner estimates kept distinct",()=>assert.ok((()=>normalize(scan).estimatedBytes===62914560&&normalize(scan).heapBytes===null)()));

@@ -17,3 +17,6 @@ canvas.onpointerdown=e=>{if(!selected||busy)return;const p=location(e);drag=poin
 canvas.onpointermove=e=>{if(drag<0||busy)return;points[drag]=location(e);setPoints(points);e.preventDefault();};
 canvas.onpointerup=canvas.onpointercancel=()=>{drag=-1;};
 $('reset').onclick=full;$('detect').onclick=()=>task('detect');$('cropMode').onchange=()=>{if(selected&&!busy)void task('detect');};$('run').onclick=()=>{$('confirm').checked=true;void task('process');};$('runFull').onclick=()=>{full();$('confirm').checked=true;void task('process');};$('cancel').onclick=()=>{epoch++;finish();say('Cancelled worker processing.');};controls();say('Ready. Take a photo or choose an image.');
+
+// Shared history UI; optional and isolated from engine execution.
+void import('../../../../../../labs/shared/history-ui.js').then(({bindHistory})=>bindHistory(()=>{if(busy)return null;const s=$('telemetry').textContent;return s?JSON.parse(s):null;})).catch(()=>{const s=document.getElementById('historyStatus');if(s)s.textContent='History integration unavailable; JSON export still works.';});

@@ -20,3 +20,6 @@ await test('Cancellation & storage cleanup',async()=>{const {b,s}=await makeStor
 $('status').textContent=rows.filter(r=>r.result==='PASS').length+'/'+rows.length+' passed.';
 }catch(e){$('status').textContent=signal.aborted?'Cancelled.':'Stopped: '+String(e.message??e);}finally{report={version:'Core C18 browser API lab',backend:mode,artifactBytes:n,rows,cancelled:signal.aborted,environment:{ua:navigator.userAgent,deviceMemoryGiB:navigator.deviceMemory??null},note:'Synthetic API tests, not physical RSS or PDF benchmark.'};a=null;$('run').disabled=$('backend').disabled=$('size').disabled=$('export').disabled=false;$('cancel').disabled=true;}};
 $('cancel').onclick=()=>a?.abort();$('export').onclick=()=>{if(!report)return;const u=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'})),link=document.createElement('a');link.href=u;link.download='cupe-core-api-report.json';link.click();setTimeout(()=>URL.revokeObjectURL(u),10000);};$('run').disabled=false;$('status').textContent='Ready.';
+
+// Shared history UI; optional and isolated from engine execution.
+void import('../../../labs/shared/history-ui.js').then(({bindHistory})=>bindHistory(()=>a?null:report)).catch(()=>{const s=document.getElementById('historyStatus');if(s)s.textContent='History integration unavailable; JSON export still works.';});
