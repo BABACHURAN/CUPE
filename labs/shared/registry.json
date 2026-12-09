@@ -58,6 +58,14 @@
       "nav": "Benchmarks"
     },
     {
+      "path": "labs/combined/muse-v5107/labs/performance/index.html",
+      "title": "C19 Performance Lab",
+      "group": "current",
+      "version": "C19.1 / C19.2 · experimental",
+      "description": "Profile real processing stages and compare reduced-pass routes.",
+      "nav": ""
+    },
+    {
       "path": "labs/alpha6-v59-r2/benchmarks/real-pdf-v59-general/index.html",
       "title": "V5.9 PDF",
       "group": "current",
