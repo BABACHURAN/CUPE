@@ -1,8 +1,9 @@
+import {detectLines} from './smart-crop.js';
 import {suggestCorners,processDocument} from './scanner-pipeline.js';
 import {processDocumentLowMemory} from './scanner-low-memory.js';
 self.onmessage=async({data:m})=>{try{
  const start=performance.now(),data=new Uint8Array(m.buffer);
- if(m.type==='detect'){const r=await suggestCorners(data,m.w,m.h);self.postMessage({ok:true,result:r,ms:performance.now()-start});return;}
+ if(m.type==='detect'){const mode=m.cropMode||'auto';let r=detectLines(data,m.w,m.h,{mode});if(!r.corners&&mode==='auto')r=await suggestCorners(data,m.w,m.h);self.postMessage({ok:true,result:r,ms:performance.now()-start});return;}
  if(!['R15','R16'].includes(m.engine))throw Error('Unknown engine');
  const fn=m.engine==='R16'?processDocumentLowMemory:processDocument,r=await fn(data,m.w,m.h,m.corners,m.mode,{confirmed:m.confirmed});
  const processMs=performance.now()-start,encodeStart=performance.now();let blob;
