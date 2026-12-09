@@ -1,0 +1,12 @@
+import {writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {Worker} from 'node:worker_threads';
+import {createPipelineRuntime} from './pipeline-runtime.mjs';
+import {createRasterDriver} from './pipeline-kernels.mjs';
+import {diskBackend} from './node-storage.mjs';
+const [scope,mode]=process.argv.slice(2);
+const runtime=createPipelineRuntime({budgetBytes:1048576,scratchBytes:65536,storageBytes:65536,chunkBytes:4096,backendFactory:()=>diskBackend({parent:scope}),workerFactory:()=>new Worker(new URL('./pipeline-worker.mjs',import.meta.url))});
+let written=0,committed=false;
+const sink={async write(c){written+=c.length;if(mode==='crash'){await writeFile(join(scope,'partial.bin'),c);process.kill(process.pid,'SIGKILL');}if(mode==='hang'){await writeFile(join(scope,'partial.bin'),c);await new Promise(()=>{setInterval(()=>{},1000);});}},commit(){committed=true;},rollback(){written=0;}};
+const r=await runtime.runJob({items:[{width:128,height:128,seed:3}],driver:createRasterDriver('threshold'),sink});
+await writeFile(join(scope,'result.json'),JSON.stringify({written,committed,remaining:r.remainingReservedBytes}));
