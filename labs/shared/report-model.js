@@ -43,6 +43,7 @@ export function compare(a,b,sameDevice=false){
   if(!a.sourceHash||a.sourceHash!==b.sourceHash)reasons.push("Exact source hash missing or different");
   if(a.inputBytes===null||a.inputBytes!==b.inputBytes)reasons.push("Input size missing or different");
   if(JSON.stringify(a.config)!==JSON.stringify(b.config))reasons.push("Settings differ or unknown");
+  if(a.kind==="pdf"&&(!a.config?.profile||!b.config?.profile))reasons.push("PDF profile not recorded");
   if(a.kind==="pdf"&&(a.config?.jpegProfile===null||a.config?.allowGrayscale===null||b.config?.jpegProfile===null||b.config?.allowGrayscale===null))reasons.push("Legacy JPEG or grayscale settings not recorded");
  }
  if(a.kind==="core"&&JSON.stringify(a.config)!==JSON.stringify(b.config))reasons.push("Artifact sizes differ");
