@@ -1,0 +1,16 @@
+w,h,variant,medianMs,moduleBytes,linearBytes,parity
+31,17,JS,0.013694,0,0,true
+31,17,WASM-scalar-resident,0.000768,944,131072,true
+31,17,WASM-scalar-copy,0.001169,944,131072,true
+31,17,WASM-simd-resident,0.000795,4039,131072,true
+31,17,WASM-simd-copy,0.001186,4039,131072,true
+1000,1000,JS,0.881646,0,0,true
+1000,1000,WASM-scalar-resident,0.298640,944,1245184,true
+1000,1000,WASM-scalar-copy,0.374930,944,1245184,true
+1000,1000,WASM-simd-resident,0.315076,4039,1245184,true
+1000,1000,WASM-simd-copy,0.492307,4039,1245184,true
+3072,4080,JS,10.204328,0,0,true
+3072,4080,WASM-scalar-resident,3.802915,944,14221312,true
+3072,4080,WASM-scalar-copy,5.180422,944,14221312,true
+3072,4080,WASM-simd-resident,4.171066,4039,14221312,true
+3072,4080,WASM-simd-copy,6.086337,4039,14221312,true
