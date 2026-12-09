@@ -1,0 +1,300 @@
+{
+  "schema": 1,
+  "brand": {
+    "name": "CUPE",
+    "tagline": "One Core. Many Tools.",
+    "logo": "docs/assets/cupe-logo.svg",
+    "contact": "https://github.com/BABACHURAN",
+    "repository": "https://github.com/BABACHURAN/CUPE",
+    "site": "https://babachuran.github.io/CUPE/"
+  },
+  "pages": [
+    {
+      "path": "labs/index.html",
+      "title": "Research Labs",
+      "group": "home",
+      "version": "",
+      "description": "",
+      "nav": "All labs"
+    },
+    {
+      "path": "labs/combined/index.html",
+      "title": "Combined Lab",
+      "group": "current",
+      "version": "Research hub",
+      "description": "Current engines and benchmark progress.",
+      "nav": "Combined"
+    },
+    {
+      "path": "labs/combined/src/core/experimental/scanner/index.html",
+      "title": "Document Scanner",
+      "group": "current",
+      "version": "R15 / R16 · R17",
+      "description": "Camera, smart crop and five filters.",
+      "nav": "Scanner"
+    },
+    {
+      "path": "labs/combined/muse-v5107/labs/pdf/index.html",
+      "title": "PDF Compressor",
+      "group": "current",
+      "version": "Muse V5.10.7 + C18",
+      "description": "Compare browser baseline and OPFS retention.",
+      "nav": "PDF"
+    },
+    {
+      "path": "labs/combined/api/index.html",
+      "title": "Core API",
+      "group": "current",
+      "version": "C18",
+      "description": "Seven browser tests, Memory and OPFS.",
+      "nav": "Core API"
+    },
+    {
+      "path": "labs/benchmark-center/index.html",
+      "title": "Benchmark Center",
+      "group": "current",
+      "version": "History & comparison",
+      "description": "Import, compare and export local benchmark evidence.",
+      "nav": "Benchmarks"
+    },
+    {
+      "path": "labs/alpha6-v59-r2/benchmarks/real-pdf-v59-general/index.html",
+      "title": "V5.9 PDF",
+      "group": "current",
+      "version": "Reference baseline",
+      "description": "Matched PDF comparisons.",
+      "nav": ""
+    },
+    {
+      "path": "labs/competitive-v1/index.html",
+      "title": "Competitive Benchmark",
+      "group": "current",
+      "version": "Research",
+      "description": "Record same-source CUPE, Toolbox and Adobe results.",
+      "nav": ""
+    },
+    {
+      "path": "playground/index.html",
+      "title": "Foundation Runtime",
+      "group": "archive",
+      "version": "Archived research",
+      "description": "Preserved benchmark build.",
+      "nav": ""
+    },
+    {
+      "path": "image-lab/index.html",
+      "title": "Image Lab",
+      "group": "archive",
+      "version": "Archived research",
+      "description": "Preserved benchmark build.",
+      "nav": ""
+    },
+    {
+      "path": "scan-lab/index.html",
+      "title": "Scan Lab · Alpha 4",
+      "group": "archive",
+      "version": "Archived research",
+      "description": "Preserved benchmark build.",
+      "nav": ""
+    },
+    {
+      "path": "labs/alpha6-v1/benchmarks/phone-compression/index.html",
+      "title": "Phone Compression",
+      "group": "archive",
+      "version": "Archived research",
+      "description": "Preserved benchmark build.",
+      "nav": ""
+    },
+    {
+      "path": "labs/alpha6-codec-v1/benchmarks/codec-suite/index.html",
+      "title": "Codec Suite v1",
+      "group": "archive",
+      "version": "Archived research",
+      "description": "Preserved benchmark build.",
+      "nav": ""
+    },
+    {
+      "path": "labs/alpha6-codec-v2/benchmarks/codec-suite-v2/index.html",
+      "title": "Codec Suite v2",
+      "group": "archive",
+      "version": "Archived research",
+      "description": "Preserved benchmark build.",
+      "nav": ""
+    },
+    {
+      "path": "labs/alpha6-codec-v34/benchmarks/codec-suite-v34/index.html",
+      "title": "V3/V4 Mobile MRC",
+      "group": "archive",
+      "version": "Archived research",
+      "description": "Preserved benchmark build.",
+      "nav": ""
+    },
+    {
+      "path": "labs/alpha6-real-v5-b1/benchmarks/real-pdf-v5/index.html",
+      "title": "V5 Real PDF (original)",
+      "group": "archive",
+      "version": "Archived research",
+      "description": "Preserved benchmark build.",
+      "nav": ""
+    },
+    {
+      "path": "labs/alpha6-real-v5-b1-fixed/benchmarks/real-pdf-v5/index.html",
+      "title": "V5 Real PDF (fixed)",
+      "group": "archive",
+      "version": "Archived research",
+      "description": "Preserved benchmark build.",
+      "nav": ""
+    },
+    {
+      "path": "labs/alpha6-real-v52/benchmarks/real-pdf-v52/index.html",
+      "title": "V5.2 Embedded Image",
+      "group": "archive",
+      "version": "Archived research",
+      "description": "Preserved benchmark build.",
+      "nav": ""
+    },
+    {
+      "path": "labs/alpha6-v59-r1/benchmarks/real-pdf-v54/index.html",
+      "title": "V5.4 Embedded Image",
+      "group": "archive",
+      "version": "Archived research",
+      "description": "Preserved benchmark build.",
+      "nav": ""
+    },
+    {
+      "path": "labs/alpha6-v59-r1/benchmarks/real-pdf-v59/index.html",
+      "title": "V5.9 Tournament (R1)",
+      "group": "archive",
+      "version": "Archived research",
+      "description": "Preserved benchmark build.",
+      "nav": ""
+    },
+    {
+      "path": "labs/alpha6-v59-r2/benchmarks/real-pdf-v59/index.html",
+      "title": "V5.9 Tournament (R2)",
+      "group": "archive",
+      "version": "Archived research",
+      "description": "Preserved benchmark build.",
+      "nav": ""
+    },
+    {
+      "path": "benchmarks/competitive/browser/index.html",
+      "title": "CBS Build 2.1",
+      "group": "source",
+      "version": "",
+      "description": "",
+      "nav": ""
+    },
+    {
+      "path": "benchmarks/competitive/browser/memory.html",
+      "title": "CBS isolated memory",
+      "group": "source",
+      "version": "",
+      "description": "",
+      "nav": ""
+    },
+    {
+      "path": "benchmarks/competitive/build3-browser/index.html",
+      "title": "CBS Build 3",
+      "group": "source",
+      "version": "",
+      "description": "",
+      "nav": ""
+    },
+    {
+      "path": "benchmarks/competitive/build3d-browser/index.html",
+      "title": "Build 3D diagnostics",
+      "group": "source",
+      "version": "",
+      "description": "",
+      "nav": ""
+    },
+    {
+      "path": "benchmarks/competitive/build4ce-browser/index.html",
+      "title": "Build 4 research",
+      "group": "source",
+      "version": "",
+      "description": "",
+      "nav": ""
+    },
+    {
+      "path": "benchmarks/competitive/build5-browser/index.html",
+      "title": "Build 5 streaming",
+      "group": "source",
+      "version": "",
+      "description": "",
+      "nav": ""
+    },
+    {
+      "path": "benchmarks/competitive/build5-memory.html",
+      "title": "Build 5 memory automation harness",
+      "group": "source",
+      "version": "",
+      "description": "",
+      "nav": ""
+    },
+    {
+      "path": "benchmarks/competitive/build51-browser/index.html",
+      "title": "Build 5.1 optimization",
+      "group": "source",
+      "version": "",
+      "description": "",
+      "nav": ""
+    },
+    {
+      "path": "benchmarks/packed-pdf/index.html",
+      "title": "Packed PDF benchmark",
+      "group": "source",
+      "version": "",
+      "description": "",
+      "nav": ""
+    },
+    {
+      "path": "benchmarks/packed-pdf/ram.html",
+      "title": "Packed PDF RAM test",
+      "group": "source",
+      "version": "",
+      "description": "",
+      "nav": ""
+    },
+    {
+      "path": "benchmarks/packed-pdf/validation.html",
+      "title": "Packed PDF validation",
+      "group": "source",
+      "version": "",
+      "description": "",
+      "nav": ""
+    },
+    {
+      "path": "labs/about.html",
+      "title": "About",
+      "group": "info",
+      "version": "",
+      "description": "",
+      "nav": ""
+    },
+    {
+      "path": "labs/privacy.html",
+      "title": "Privacy policy",
+      "group": "info",
+      "version": "",
+      "description": "",
+      "nav": ""
+    },
+    {
+      "path": "labs/sitemap.html",
+      "title": "Sitemap",
+      "group": "info",
+      "version": "",
+      "description": "",
+      "nav": ""
+    }
+  ],
+  "external": [
+    {
+      "title": "Packed PDF Validation",
+      "url": "https://github.com/BABACHURAN/CUPE/releases/tag/v0.2.0-alpha.5",
+      "description": "Use packaged release instructions."
+    }
+  ]
+}
