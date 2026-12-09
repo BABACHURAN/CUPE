@@ -242,13 +242,14 @@ async function buildCupe(ctx,sourceFile,sourceJson,sourceInv,tag,computeCombined
 // loop share one AbortController across 50 runs; otherwise runOnce owns it.
 async function runOnce(file,opts={}){
  const runId='run-'+Date.now()+'-'+Math.floor(Math.random()*1e6);
- const dir=await stagingDir(runId);
- let vault=null,vaultBudget=null,vaultStore=null;const sequential=$('retention').value==='sequential';
  const ownController=!opts.signal;
  if(ownController){busy=true;controller=new AbortController();}
  const signal=opts.signal??controller.signal;
  const start=performance.now(),monitor=createMemoryMonitor($('memory'));monitor.start();
- const route=$('route').value,plan=routePlan(route),profiler=createProfiler();
+ const route=$('route').value,plan=routePlan(route),profiler=createProfiler(),sequential=$('retention').value==='sequential';
+ sync();$('profileBreakdown').textContent='Running…';
+ const dir=await profiler.measure('Staging setup',()=>stagingDir(runId));
+ let vault=null,vaultBudget=null,vaultStore=null;
  const deadline=ownController?setTimeout(()=>controller?.abort(new DOMException('Research job deadline','AbortError')),300000):null;
  sync();
  report={revision:'cupe-c19-performance-1',route,retention:sequential?'c18-opfs-experimental':'muse-browser-baseline',runId,sourceTransport:'hybrid-size-admission',largeOptIn:$('large').checked,inputCapBytes:getLimit(),profile:$('profile').value,jpegProfile:$('jpegProfile').value,allowGrayscale:$('jpegProfile').value==='extreme'&&$('allowGrayscale').checked,device:{deviceMemoryGiB:dm,logicalCores:navigator.hardwareConcurrency??null},source:{bytes:file.size,sha256:null},stages:[],candidates:[{name:'original',bytes:file.size,validated:true}],cupePasses:{},staging:{mode:dir?'opfs':'memory-fallback',staged:[],leftovers:null},status:'running',selected:'original',outputBytes:file.size,quality:'independent-render-not-run'};
