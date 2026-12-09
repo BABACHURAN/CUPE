@@ -45,7 +45,7 @@ export async function runBounded(items,{budget,concurrency=1,estimate,run,onResu
       const lease=budget.reserve(bytes), index=submitted++;
       let task;
       task=Promise.resolve().then(async()=>{
-        check();const result=await run(item,{signal,lease,index});
+        check();const result=await run(item,{signal,reservedBytes:bytes,index});
         check();await onResult(result,{index,signal});completed++;
       }).catch(fail).finally(()=>{lease.release();active.delete(task);});
       active.add(task);maxActive=Math.max(maxActive,active.size);
