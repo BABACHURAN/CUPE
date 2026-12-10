@@ -1,0 +1,121 @@
+--- a/source/pdf/pdf-write.c
++++ b/source/pdf/pdf-write.c
+@@ -24,6 +24,7 @@
+ #include "pdf-annot-imp.h"
+ 
+ #include <zlib.h>
++#include "cupe-flate.h" /* CUPE modification, 2026-12-11 */
+ 
+ #include <assert.h>
+ #include <limits.h>
+@@ -786,9 +787,11 @@
+ 	pdf_obj *dp;
+ 	size_t len;
+ 	unsigned char *data;
++	unsigned char *cupe_candidate = NULL;
+ 	int w, h;
+ 
+ 	fz_var(buf);
++	fz_var(cupe_candidate);
+ 	fz_var(tmp_comp);
+ 	fz_var(tmp_hex);
+ 	fz_var(obj);
+@@ -800,6 +803,29 @@
+ 
+ 		len = fz_buffer_storage(ctx, buf, &data);
+ 
++		/* CUPE: opt in via maximum effort only. Preserve filter semantics and
++		 * only accept a complete, strictly smaller zlib stream. */
++		if (do_deflate == 1 && opts->compression_effort == 100 &&
++			!opts->do_incremental && !opts->do_snapshot && !opts->crypt && !doc->crypt &&
++			pdf_dict_get(ctx, obj, PDF_NAME(Filter)) == PDF_NAME(FlateDecode) &&
++			!pdf_dict_get(ctx, obj, PDF_NAME(DecodeParms)) &&
++			len >= 64 && len <= CUPE_FLATE_INPUT_MAX)
++		{
++			size_t smaller;
++			cupe_candidate = fz_malloc(ctx, len - 1);
++			smaller = cupe_reflate(data, len, cupe_candidate, len - 1);
++			if (smaller)
++			{
++				data = cupe_candidate;
++				len = smaller;
++			}
++			else
++			{
++				fz_free(ctx, cupe_candidate);
++				cupe_candidate = NULL;
++			}
++		}
++
+ 		if (do_deflate && striphexfilter(ctx, doc, obj))
+ 		{
+ 			tmp_unhex = unhexbuf(ctx, data, len);
+@@ -861,6 +887,7 @@
+ 	}
+ 	fz_always(ctx)
+ 	{
++		fz_free(ctx, cupe_candidate);
+ 		fz_drop_buffer(ctx, tmp_unhex);
+ 		fz_drop_buffer(ctx, tmp_hex);
+ 		fz_drop_buffer(ctx, tmp_comp);
+--- /dev/null
++++ b/source/pdf/cupe-flate.h
+@@ -0,0 +1,58 @@
++/* CUPE modification, 2026-12-11. AGPL-3.0-or-later, see COPYING.
++ * Exact zlib-stream recompression; no image decoding or quality reduction.
++ * Caller provides an output buffer strictly smaller than the original.
++ */
++#ifndef CUPE_FLATE_H
++#define CUPE_FLATE_H
++#include <zlib.h>
++#include <stddef.h>
++#include <limits.h>
++#include <string.h>
++#define CUPE_FLATE_INPUT_MAX (4u * 1024u * 1024u)
++#define CUPE_FLATE_EXPANDED_MAX (32u * 1024u * 1024u)
++static size_t cupe_reflate(const unsigned char *src, size_t len, unsigned char *dst, size_t cap)
++{
++    z_stream in, out;
++    unsigned char band[32768];
++    size_t expanded = 0, result = 0;
++    int ir, dr;
++    if (!src || !dst || len < 64 || len > CUPE_FLATE_INPUT_MAX || !cap || cap >= len || len > UINT_MAX || cap > UINT_MAX)
++        return 0;
++    memset(&in, 0, sizeof(in));
++    memset(&out, 0, sizeof(out));
++    if (inflateInit(&in) != Z_OK) return 0;
++    if (deflateInit(&out, Z_BEST_COMPRESSION) != Z_OK) { inflateEnd(&in); return 0; }
++    in.next_in = (Bytef *)src;
++    in.avail_in = (uInt)len;
++    out.next_out = dst;
++    out.avail_out = (uInt)cap;
++    do {
++        size_t n;
++        in.next_out = band;
++        in.avail_out = sizeof(band);
++        ir = inflate(&in, Z_NO_FLUSH);
++        if (ir != Z_OK && ir != Z_STREAM_END) goto done;
++        n = sizeof(band) - in.avail_out;
++        if (n > CUPE_FLATE_EXPANDED_MAX - expanded) goto done;
++        expanded += n;
++        out.next_in = band;
++        out.avail_in = (uInt)n;
++        while (out.avail_in) {
++            if (!out.avail_out || deflate(&out, Z_NO_FLUSH) != Z_OK) goto done;
++        }
++        if (!n && ir != Z_STREAM_END && !in.avail_in) goto done;
++    } while (ir != Z_STREAM_END);
++    /* Reject trailing bytes, concatenated members and incomplete input. */
++    if (in.avail_in != 0) goto done;
++    do {
++        if (!out.avail_out) goto done;
++        dr = deflate(&out, Z_FINISH);
++        if (dr != Z_OK && dr != Z_STREAM_END) goto done;
++    } while (dr != Z_STREAM_END);
++    if (out.total_out < len) result = (size_t)out.total_out;
++done:
++    deflateEnd(&out);
++    inflateEnd(&in);
++    return result;
++}
++#endif
