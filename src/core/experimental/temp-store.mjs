@@ -15,7 +15,7 @@ export function createTempStore({budget, backend, maxBytes=64*1024*1024, chunkBy
     async put(name,source,{signal}={}){return exclusive(async()=>{
       nameCheck(name);check(signal);
       if(files.has(name)||files.size>=maxFiles)throw new Error('Duplicate name or file limit');
-      let writer,size=0,count=0;const leases=[];let started=false;
+      let writer,size=0,count=0;const leases=[];let started=false,writerClosed=false;
       try{
         started=true;writer=await backend.open(name);
         for await(const chunk of source){
@@ -31,10 +31,10 @@ export function createTempStore({budget, backend, maxBytes=64*1024*1024, chunkBy
           if(backend.retainsMemory)leases.push(lease);
           try{await writer.write(chunk);}finally{if(!backend.retainsMemory)lease.release();}
         }
-        check(signal);await writer.close();check(signal);
+        check(signal);await writer.close();writerClosed=true;check(signal);
         files.set(name,{size,leases,count});used+=size;chunks+=count;return size;
       }catch(e){
-        try{await writer?.abort();}catch{}
+        try{if(!writerClosed)await writer?.abort();}catch(cleanup){poisoned=true;files.set(name,{size,leases,count,pendingWriter:writer});used+=size;chunks+=count;throw new AggregateError([e,cleanup],'Staging writer abort failed; reservation retained');}
         try{if(started)await backend.remove(name);for(const l of leases)l.release();}
         catch(cleanup){poisoned=true;files.set(name,{size,leases,count});used+=size;chunks+=count;throw new AggregateError([e,cleanup],'Staging cleanup failed');}
         throw e;
@@ -52,7 +52,7 @@ export function createTempStore({budget, backend, maxBytes=64*1024*1024, chunkBy
       try{await backend.remove(name);}catch(e){poisoned=true;throw e;}for(const l of file.leases)l.release();files.delete(name);used-=file.size;chunks-=file.count;return true;
     });},
     async close(){return exclusive(async()=>{
-      closed=true;await backend.close();for(const f of files.values())for(const l of f.leases)l.release();files.clear();used=0;chunks=0;
+      closed=true;for(const f of files.values())if(f.pendingWriter){await f.pendingWriter.abort();f.pendingWriter=null;}await backend.close();for(const f of files.values())for(const l of f.leases)l.release();files.clear();used=0;chunks=0;
     },true);},
     stats(){return {mode:backend.mode,bytes:used,peakBytes:peak,chunkCount:chunks,peakChunks,maxChunks,files:files.size,busy,closed,poisoned};}
   };

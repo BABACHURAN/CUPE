@@ -1,0 +1,411 @@
+{
+  "predecessor": "149564d2dffe4d89caf98d15712f30cf83668fc3",
+  "method": "Baseline static test import/worker/fixture closure plus package.json; local Git blob SHA-1 of unmodified C26 bytes, C27 changes excluded.",
+  "testRoots": [
+    "benchmarks/competitive/android-report.test.js",
+    "benchmarks/competitive/build3-reciprocal.test.js",
+    "benchmarks/competitive/build3d.test.js",
+    "benchmarks/competitive/build4ce.test.js",
+    "benchmarks/competitive/build5-block.test.js",
+    "benchmarks/competitive/build51.test.js",
+    "benchmarks/competitive/fixtures.test.js",
+    "benchmarks/competitive/guarded-squared.test.js",
+    "benchmarks/competitive/integer-candidate.test.js",
+    "benchmarks/competitive/runner.test.js",
+    "benchmarks/competitive/shortcut-candidate.test.js",
+    "benchmarks/competitive/squared-threshold.test.js",
+    "benchmarks/packed-pdf/writer.test.js",
+    "scan-lab/engine.test.js",
+    "src/core/experimental/bounded-runtime.test.mjs",
+    "src/core/experimental/c18.test.mjs",
+    "src/core/experimental/c20.test.mjs",
+    "src/core/experimental/c21.test.mjs",
+    "src/core/experimental/c22.test.mjs",
+    "src/core/experimental/c23.test.mjs",
+    "src/core/experimental/c24.test.mjs",
+    "src/core/experimental/c25.test.mjs",
+    "src/core/experimental/c26.test.mjs",
+    "src/core/experimental/execution-policy.test.mjs",
+    "src/core/experimental/lifecycle.test.mjs",
+    "src/core/experimental/p32-validation.test.mjs",
+    "src/core/experimental/pipeline-runtime.test.mjs",
+    "src/core/experimental/r34.test.mjs",
+    "src/core/experimental/scanner/r16.test.mjs",
+    "src/core/experimental/temp-store.test.mjs",
+    "tests/image-worker.test.js",
+    "tests/inspect.test.js",
+    "tests/png.test.js",
+    "tests/runtime.test.js",
+    "tests/sauvola.test.js"
+  ],
+  "sourceBlobs": [
+    {
+      "path": "benchmarks/competitive/alpha3-frozen-sauvola.js",
+      "sha": "c512c5d43892a06e51851b24bdb4cf94d772b08e"
+    },
+    {
+      "path": "benchmarks/competitive/android-report.test.js",
+      "sha": "0743611e61456dc4f8421e7b4c205d01e731f511"
+    },
+    {
+      "path": "benchmarks/competitive/build21-aa-sauvola.js",
+      "sha": "483197aab075424dea23d77de6bc23f953b88145"
+    },
+    {
+      "path": "benchmarks/competitive/build21-frozen-sauvola.js",
+      "sha": "483197aab075424dea23d77de6bc23f953b88145"
+    },
+    {
+      "path": "benchmarks/competitive/build3-frozen-sauvola.js",
+      "sha": "d7a6d6a089abc9eec1d6f4a83caf14e186075bd3"
+    },
+    {
+      "path": "benchmarks/competitive/build3-reciprocal.test.js",
+      "sha": "4bcd072ed9cc44b417ee1d6a181e868c9da6dafa"
+    },
+    {
+      "path": "benchmarks/competitive/build3d-runner.js",
+      "sha": "02bc1e70e158824ac81aa67f51fad1a24cce3d0c"
+    },
+    {
+      "path": "benchmarks/competitive/build3d.test.js",
+      "sha": "6c5494a3954c35f49445d5ab4869d4785b5b287b"
+    },
+    {
+      "path": "benchmarks/competitive/build4c-sauvola.js",
+      "sha": "c6d31ee598192d48c5a26a74f3db3e6b896ec48f"
+    },
+    {
+      "path": "benchmarks/competitive/build4ce-runner.js",
+      "sha": "e1a5e8cd9f0bf2ffe2a252074f12704ee93a5ce0"
+    },
+    {
+      "path": "benchmarks/competitive/build4ce.test.js",
+      "sha": "be4225770da16c205fe3fd3e835081003c70ae1b"
+    },
+    {
+      "path": "benchmarks/competitive/build4d-sauvola.js",
+      "sha": "c26ae02ac50dffa2c9868c34774db548a4ab7f84"
+    },
+    {
+      "path": "benchmarks/competitive/build4e-png.js",
+      "sha": "f6a03934d803608bce979d4ef902a8b99d68a91e"
+    },
+    {
+      "path": "benchmarks/competitive/build4e-sauvola.js",
+      "sha": "78f29c42d9747df961f6542fd6dbffc9bdc7cf52"
+    },
+    {
+      "path": "benchmarks/competitive/build5-block-png.js",
+      "sha": "1034c36c556252754bb5600b0e41c46f8f07f36e"
+    },
+    {
+      "path": "benchmarks/competitive/build5-block-sauvola.js",
+      "sha": "0bd6d872a0bd07f088f5c807bd931500f05a0b30"
+    },
+    {
+      "path": "benchmarks/competitive/build5-block.test.js",
+      "sha": "a905a378dc9be59c03379b22b3a70601f470a3d2"
+    },
+    {
+      "path": "benchmarks/competitive/build5-runner.js",
+      "sha": "6b6456d46bbfc390913b1d9d6c6d8e87e7b65d3a"
+    },
+    {
+      "path": "benchmarks/competitive/build51-png.js",
+      "sha": "01875c77ba3881f4c8e70e33ad56bf1eb714f448"
+    },
+    {
+      "path": "benchmarks/competitive/build51-runner.js",
+      "sha": "005da6bcdd15d02dc26398017c2e644745ea8693"
+    },
+    {
+      "path": "benchmarks/competitive/build51-sauvola.js",
+      "sha": "7c4987afe7ba0e9454d53909d476151821826112"
+    },
+    {
+      "path": "benchmarks/competitive/build51.test.js",
+      "sha": "a1bf2bbb6e791ef804194319bfddb51fc22ad0f2"
+    },
+    {
+      "path": "benchmarks/competitive/fixtures.js",
+      "sha": "c6194b0ee6af52307236d7d7cca28cdaa5b3ab9a"
+    },
+    {
+      "path": "benchmarks/competitive/fixtures.test.js",
+      "sha": "6ef5db29faa988544850b92eee9594daec24f3e6"
+    },
+    {
+      "path": "benchmarks/competitive/guarded-squared.test.js",
+      "sha": "3bd0efe58a0343c4870f6b095c13bfd2d0c33c63"
+    },
+    {
+      "path": "benchmarks/competitive/integer-candidate.js",
+      "sha": "6e1f310bb7c5c25c38f19bf1b92f2c6de7582acc"
+    },
+    {
+      "path": "benchmarks/competitive/integer-candidate.test.js",
+      "sha": "50244955c8edbf0ccf82b49ddfa4fabe32984a62"
+    },
+    {
+      "path": "benchmarks/competitive/reports/doxa-android-2026-12-07.json",
+      "sha": "647732d12865553af3a6ca5f31f606b1de71fe38"
+    },
+    {
+      "path": "benchmarks/competitive/runner.js",
+      "sha": "03fa465a63b4f2d2775827f7aaa5799dd6989398"
+    },
+    {
+      "path": "benchmarks/competitive/runner.test.js",
+      "sha": "ef48abe456c0546834098b5dd3dd34c0b2f813ee"
+    },
+    {
+      "path": "benchmarks/competitive/shortcut-candidate.js",
+      "sha": "1d5fd30610be1ce09f1dec95cc94e1345862dad6"
+    },
+    {
+      "path": "benchmarks/competitive/shortcut-candidate.test.js",
+      "sha": "cc33b725eaf0a168bd848a4a81a9d15d2c1e4e24"
+    },
+    {
+      "path": "benchmarks/competitive/squared-threshold.test.js",
+      "sha": "cc24694c7b0e96e1375c4c00377b5b47d11c6869"
+    },
+    {
+      "path": "benchmarks/packed-pdf/writer.js",
+      "sha": "95af4071fe20476793c98502c331402a3b6aa578"
+    },
+    {
+      "path": "benchmarks/packed-pdf/writer.test.js",
+      "sha": "4858a0eae09e782853530024dc69dd78817efdbf"
+    },
+    {
+      "path": "benchmarks/runner.js",
+      "sha": "0939a6775c212ccadf94bc284b98ceed38332e85"
+    },
+    {
+      "path": "image-lab/worker.js",
+      "sha": "964839a3aac74690114e8358ab722fa86a3bb251"
+    },
+    {
+      "path": "package.json",
+      "sha": "f3130b981c25981040b2c82c4443b51806526988"
+    },
+    {
+      "path": "scan-lab/engine.js",
+      "sha": "ef31025fa3e03a7729d0abe49bf3dd9ba22bfbfb"
+    },
+    {
+      "path": "scan-lab/engine.test.js",
+      "sha": "687d918a0cccd45caf61d0a18beb3a560dca0b50"
+    },
+    {
+      "path": "src/core/experimental/artifact-stream.mjs",
+      "sha": "76f542e3f688ad4d962143dbcf03ea764a19d87c"
+    },
+    {
+      "path": "src/core/experimental/bounded-runtime.mjs",
+      "sha": "4fca96892e0b6248d96dd46a130ac7020ab46782"
+    },
+    {
+      "path": "src/core/experimental/bounded-runtime.test.mjs",
+      "sha": "47799bb7d02ee19cf360f0fe925ad300d0ae7b36"
+    },
+    {
+      "path": "src/core/experimental/buffer-pool.mjs",
+      "sha": "027d42481489b78b36805963b19c83bf322648f5"
+    },
+    {
+      "path": "src/core/experimental/c18.test.mjs",
+      "sha": "d58f59eaac188a1812f8b83cfb09b56783f36aa0"
+    },
+    {
+      "path": "src/core/experimental/c20.test.mjs",
+      "sha": "742a9fd34b8509aa863814ee306b7e4cc5f1d410"
+    },
+    {
+      "path": "src/core/experimental/c21.test.mjs",
+      "sha": "e35c1242dd1d8b2edf0e4b66cfdd909a62688e11"
+    },
+    {
+      "path": "src/core/experimental/c22.test.mjs",
+      "sha": "77ff477c1ab60fa8cb4675d9f8bf3ad3a55d8466"
+    },
+    {
+      "path": "src/core/experimental/c23.test.mjs",
+      "sha": "8a8f0e65abae5c5aba0477df3075fae1ba3c1c01"
+    },
+    {
+      "path": "src/core/experimental/c24-fixture.mjs",
+      "sha": "405d8d7819ecc36cd0e0d725d323d73bbe4b86da"
+    },
+    {
+      "path": "src/core/experimental/c24.test.mjs",
+      "sha": "8f97fe8d689ab7abf54a8bf58afc6093ab6d14cf"
+    },
+    {
+      "path": "src/core/experimental/c25.test.mjs",
+      "sha": "15777bd761700ade193dba925800938c4f557433"
+    },
+    {
+      "path": "src/core/experimental/c26.test.mjs",
+      "sha": "6f01f956162841fd3718b5d10615163dfda27971"
+    },
+    {
+      "path": "src/core/experimental/execution-policy.mjs",
+      "sha": "5e07393563ae8d2513caa210179dfca124ea70a9"
+    },
+    {
+      "path": "src/core/experimental/execution-policy.test.mjs",
+      "sha": "98afb4b538732bf081f20f5826e6fae685a66d42"
+    },
+    {
+      "path": "src/core/experimental/lifecycle.test.mjs",
+      "sha": "0bf703be06bdd8bd2f0e4b5181eb5ac79a590d68"
+    },
+    {
+      "path": "src/core/experimental/node-storage.mjs",
+      "sha": "22f0b0b2ddb1efedb06a2dc27612307594fabfae"
+    },
+    {
+      "path": "src/core/experimental/p32-driver.mjs",
+      "sha": "775802ede3581c45662dd7b7f29e8f2481d3bd53"
+    },
+    {
+      "path": "src/core/experimental/p32-node-worker.mjs",
+      "sha": "5d22192ca1c4a95a2461f433902f2a798e4fb907"
+    },
+    {
+      "path": "src/core/experimental/p32-validation.test.mjs",
+      "sha": "e0a2147d181691cbd09e4da7a5f953056c2fd0e5"
+    },
+    {
+      "path": "src/core/experimental/pipeline-kernels.mjs",
+      "sha": "abee1666308fcc30f167ec1c291e17f6443b6fa3"
+    },
+    {
+      "path": "src/core/experimental/pipeline-runtime.mjs",
+      "sha": "b3cb46149668644df6e2bd9beaaa47afdb7a7a74"
+    },
+    {
+      "path": "src/core/experimental/pipeline-runtime.test.mjs",
+      "sha": "e38be7fb6d2ca824f49aff97768f357f3edff1aa"
+    },
+    {
+      "path": "src/core/experimental/pipeline-worker.mjs",
+      "sha": "d5426d734414697318adf04bc27be4097c25b46d"
+    },
+    {
+      "path": "src/core/experimental/r34.test.mjs",
+      "sha": "2c9d15c7b64ec44fa894f0034de8705d46e07efb"
+    },
+    {
+      "path": "src/core/experimental/recovery-scope.mjs",
+      "sha": "e83ec636e8535f0d366e2d9f2ecc65f2a4008498"
+    },
+    {
+      "path": "src/core/experimental/resource-ledger.mjs",
+      "sha": "3882dcf2304de1823d2b6b05cfdab90331f3c5b4"
+    },
+    {
+      "path": "src/core/experimental/scanner/document-geometry.mjs",
+      "sha": "5726240b51d5dbd9c4e9e24a923e0912b79ddd2c"
+    },
+    {
+      "path": "src/core/experimental/scanner/r16-fixture.mjs",
+      "sha": "c19695d3610bf4103c7819f048f047f32689c6a1"
+    },
+    {
+      "path": "src/core/experimental/scanner/r16.test.mjs",
+      "sha": "e280bfbe6030f197a8cd0e8093b47e3381836d93"
+    },
+    {
+      "path": "src/core/experimental/scanner/scan-filters.mjs",
+      "sha": "f4ba3fa0c3ada3f74f4c9fee1ecf48fa153e26f9"
+    },
+    {
+      "path": "src/core/experimental/scanner/scanner-low-memory.mjs",
+      "sha": "2ccf86fa8eec8d837da6d284cba26325addb1ad2"
+    },
+    {
+      "path": "src/core/experimental/scanner/scanner-pipeline.mjs",
+      "sha": "f36a3a5ea4d9b26f69c93d6f3596a186da97e1de"
+    },
+    {
+      "path": "src/core/experimental/supervised-fixture.mjs",
+      "sha": "01341eb4521f4fca6829393dc8e9ea7b8d8726d3"
+    },
+    {
+      "path": "src/core/experimental/supervised-job.mjs",
+      "sha": "df2b14c89587e0b8abebde9275dfb79f053e5883"
+    },
+    {
+      "path": "src/core/experimental/task-scheduler.mjs",
+      "sha": "16c9dac8efa0139a9558bbbd67bdd838dbb37a7e"
+    },
+    {
+      "path": "src/core/experimental/temp-store.mjs",
+      "sha": "0262600257a1ceff4d76f3e8ff5851382041e104"
+    },
+    {
+      "path": "src/core/experimental/temp-store.test.mjs",
+      "sha": "ef44f084c63ff8fde9b72f9eace5ba704f018ffa"
+    },
+    {
+      "path": "src/core/experimental/unified-core.mjs",
+      "sha": "0bd3e44a4f4264ae2113779f4e67006bcf621681"
+    },
+    {
+      "path": "src/core/experimental/worker-fixture.mjs",
+      "sha": "93fcbb6ea82f9c234fef5d6c722a06515d9bfc96"
+    },
+    {
+      "path": "src/core/experimental/worker-pool.mjs",
+      "sha": "35814e467084f7a69560fbb8358df9b75609c672"
+    },
+    {
+      "path": "src/core/runtime.js",
+      "sha": "0973fe828f744b936d7a21602b71df8d32ea92f0"
+    },
+    {
+      "path": "src/image/inspect.js",
+      "sha": "a4757e98133d703cbc6e5cb85155ce46696c592c"
+    },
+    {
+      "path": "src/image/png.js",
+      "sha": "4d0ca9778e6b64d1b2e5bcebf23eb5655307342c"
+    },
+    {
+      "path": "src/image/sauvola.js",
+      "sha": "cd243092f95c59c65e2abba01eaff81159f10582"
+    },
+    {
+      "path": "tests/image-worker.test.js",
+      "sha": "cff475983301f2d7ed7a75b65b573a270e6efeea"
+    },
+    {
+      "path": "tests/inspect.test.js",
+      "sha": "0ed6fde93c7c3a88f4fba9da6924a9da631449c2"
+    },
+    {
+      "path": "tests/png.test.js",
+      "sha": "b122839dcc1ea6efde3a511e6acd3c3adac6cf7c"
+    },
+    {
+      "path": "tests/runtime.test.js",
+      "sha": "b2e517cb3cb6d4421b1ea50a4b82dd6dcc2b95a1"
+    },
+    {
+      "path": "tests/sauvola.test.js",
+      "sha": "6943058efb7bd3eb455f695dec86a9ac914205f6"
+    }
+  ],
+  "localNode": "v22.16.0",
+  "tests": {
+    "historical": 202,
+    "new": 15,
+    "passed": 217,
+    "failed": 0,
+    "skipped": 0
+  }
+}
