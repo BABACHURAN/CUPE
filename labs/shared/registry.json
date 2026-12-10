@@ -82,6 +82,14 @@
       "nav": ""
     },
     {
+      "path": "labs/combined/c19-9-1-preview/labs/performance/index.html",
+      "title": "C19.9.1 PDF Preview",
+      "group": "current",
+      "version": "Experimental · Android validation",
+      "description": "Binary QPDF transport, bounded image batches, adaptive hashing and persistent workers. Compare original C19 routes. Keep source PDFs.",
+      "nav": ""
+    },
+    {
       "path": "playground/index.html",
       "title": "Foundation Runtime",
       "group": "archive",
