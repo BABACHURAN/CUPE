@@ -90,6 +90,14 @@
       "nav": ""
     },
     {
+      "path": "labs/combined/c19-9-1-preview/labs/performance-v992/index.html",
+      "title": "C19.9.2 · Time-budgeted PDF",
+      "group": "current",
+      "version": "Experimental",
+      "description": "Fast skip for fax streams, limited image work, early stop and adaptive source transport. Android measurements pending.",
+      "nav": ""
+    },
+    {
       "path": "playground/index.html",
       "title": "Foundation Runtime",
       "group": "archive",
