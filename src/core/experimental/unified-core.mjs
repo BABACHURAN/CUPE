@@ -1,6 +1,7 @@
 import {createResourceLedger,resourceKeys} from './resource-ledger.mjs';
 import {createTaskScheduler} from './task-scheduler.mjs';
 import {createBudget,runBounded} from './bounded-runtime.mjs';
+import {runFixedLanes} from './fixed-lanes.mjs';
 
 // C26: one batch at a time; trusted, cooperative adapters. No OS resource cap.
 // Simple routes reserve fixed lanes once; complex tasks use C23 per-task admission.
@@ -19,7 +20,8 @@ function fixedVector(v,cap){
  if(!Object.values(result).some(n=>n>0))throw RangeError('Empty reservation');return Object.freeze(result);
 }
 const scalar=v=>v===undefined||v===null||['number','boolean','string'].includes(typeof v);
-export function createUnifiedCore({capacity,maxActive=4,maxPending=32,maxBypass=8}={}){
+export function createUnifiedCore({capacity,maxActive=4,maxPending=32,maxBypass=8,boundedStrategy='legacy'}={}){
+ if(!['legacy','fixed-lanes'].includes(boundedStrategy))throw TypeError('Invalid bounded strategy');
  const ledger=createResourceLedger(capacity),cap=ledger.stats().capacity;
  for(const n of [maxActive,maxPending,maxBypass])if(!Number.isSafeInteger(n)||n<1||n>65536)throw RangeError('Invalid core limit');
  let closed=false,active=null,closing=null,held=null,quarantine=[],heldScheduler=null,heldTransaction=null,last=null;
@@ -61,6 +63,7 @@ export function createUnifiedCore({capacity,maxActive=4,maxPending=32,maxBypass=
     }else{
      lease=ledger.reserve(Object.fromEntries(resourceKeys.map(k=>[k,fixed[k]*lanes])),{label:'fixed-lanes'});
      if(route==='direct'){for(const item of items){check();await simple(item,submitted++);}}
+     else if(boundedStrategy==='fixed-lanes'){await runFixedLanes(items,{lanes,signal:controller.signal,run:(item,index)=>{submitted++;return simple(item,index).catch(e=>{fail(e);throw e;});}});}
      else{const slots=createBudget(lanes);try{await runBounded(items,{budget:slots,concurrency:lanes,estimate:()=>1,signal:controller.signal,run:(item,{index})=>{submitted++;return simple(item,index).catch(e=>{fail(e);throw e;});}});}finally{slots.close();}}
     }
     check();
