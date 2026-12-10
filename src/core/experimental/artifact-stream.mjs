@@ -13,11 +13,14 @@ export async function deliverOutput({source,limit,chunkBytes,signal,verifier,sto
   for await(const chunk of source){check();if(!(chunk instanceof Uint8Array)||chunk.byteLength>chunkBytes||chunk.byteLength>limit-bytes)throw RangeError('Output chunk or limit exceeded');if(!chunk.byteLength)continue;bytes+=chunk.byteLength;await verifier.update(chunk);check();yield chunk;}
   check();if(await verifier.finish(bytes)!==true)throw Error('Stream verification failed');check();
  }
+ let failed=false,primary;
  try{
   if(store){await store.put(name,checked(),{signal});staged=true;await store.read(name,sink,{signal});}
   else for await(const chunk of checked()){await sink(chunk);check();}
-  return bytes;
- }finally{if(staged)await store.remove(name);}
+ }catch(e){failed=true;primary=e;}
+ if(staged){try{await store.remove(name);}catch(cleanup){if(failed)throw new AggregateError([primary,cleanup],'Output delivery and cleanup failed');throw cleanup;}}
+ if(failed)throw primary;
+ return bytes;
 }
 // Candidate selection is format-neutral. Caller retains route dependencies separately.
 // Only independently verified candidates are eligible; equal sizes keep first winner.
