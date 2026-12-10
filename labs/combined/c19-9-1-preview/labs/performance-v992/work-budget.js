@@ -33,6 +33,7 @@ export async function runBudgetedBatches({batches,limits,runBatch,signal,clock=(
   out.decisions.push(...r.decisions);out.runtimeSkipped.push(...r.runtimeSkipped);
   const rejected=new Set(r.runtimeSkipped.map(x=>x.id));
   for(const d of r.decisions){if(!rejected.has(d.id)&&Number.isFinite(d.sourceBytes)&&d.sourceBytes>0){out.sourceBytesSampled+=d.sourceBytes;if(d.selected!=='original'&&Number.isFinite(d.outputBytes))out.streamBytesSaved+=Math.max(0,d.sourceBytes-d.outputBytes);}}
+  if(remaining()<1&&(out.batchesCompleted<batches.length||r.runtimeSkipped.some(x=>x.reason==='Worker timeout'||x.reason==='image-work-budget'))){out.stopReason='image-time-budget';break;}
   if(out.batchesCompleted<batches.length&&out.processedCount>=limits.probe&&out.streamBytesSaved<Math.max(1024,limits.minRate*out.sourceBytesSampled)){out.stopReason='low-observed-stream-savings';break;}
  }
  out.elapsedImageMs=clock()-start;out.remainingMs=remaining();return out;
