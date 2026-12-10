@@ -1,5 +1,8 @@
 // CUPE research worker. Lossless rewrite only; no full semantic guarantee.
-import { PDFDocument, Stream } from './engine/mupdf.js';
+// Install the message handler before any asynchronous WASM initialization.
+let PDFDocument, Stream;
+let phase='ready';
+const stage=name=>{phase=name;postMessage({type:'stage',phase:name});};
 const LIMIT=1536*1048576;
 function open(file){
  const reader=new FileReaderSync();let cached=null,start=0;
@@ -28,16 +31,23 @@ self.onmessage=async({data})=>{
  let doc,check,sync,dir;const {file,name,effort}=data;
  try{
   if(!(file instanceof File)||file.size<5||file.size>LIMIT||!/^cupe-[a-f0-9-]{36}\.pdf$/.test(name)||![0,100].includes(effort))throw Error('Invalid research job');
-  const t=performance.now();doc=open(file);const pages=inspect(doc);
+  const t=performance.now();stage('wasm-loading');
+  ({PDFDocument,Stream}=await import('./engine/mupdf.js'));
+  if(typeof PDFDocument.prototype.saveToSink!=='function')throw Error('Streaming WASM binding missing');
+  stage('source-open');doc=open(file);stage('source-inspect');const pages=inspect(doc);
+  stage('storage-open');
   dir=await navigator.storage.getDirectory();const handle=await dir.getFileHandle(name,{create:true});sync=await handle.createSyncAccessHandle();sync.truncate(0);
-  let written=0;const n=doc.saveToSink(file.size,effort,(bytes,offset)=>{
+  stage('compress');let written=0;const n=doc.saveToSink(file.size,effort,(bytes,offset)=>{
    if(offset!==written||bytes.byteLength>65536||written+bytes.byteLength>file.size)return false;
    const count=sync.write(bytes,{at:offset});if(count!==bytes.byteLength)return false;written+=count;return true;
   });
-  sync.flush();sync.close();sync=null;doc.destroy();doc=null;
+  stage('flush');sync.flush();sync.close();sync=null;doc.destroy();doc=null;
   const result=await handle.getFile();if(n!==written||result.size!==written||written>=file.size)throw Error('No smaller candidate');
-  check=open(result);if(inspect(check)!==pages)throw Error('Page count changed');check.destroy();check=null;
-  postMessage({ok:true,name,inputBytes:file.size,outputBytes:written,pages,effort,ms:performance.now()-t,physicalRamMeasured:false,verification:'Reopen and conservative feature/page-count gate only; not full visual verification'});
- }catch(e){try{sync?.close()}catch{}sync=null;try{if(dir&&/^cupe-[a-f0-9-]{36}\.pdf$/.test(name))await dir.removeEntry(name)}catch{}postMessage({ok:false,error:String(e?.message??e)});}
+  stage('output-verify');check=open(result);if(inspect(check)!==pages)throw Error('Page count changed');check.destroy();check=null;
+  postMessage({type:'result',ok:true,name,inputBytes:file.size,outputBytes:written,pages,effort,ms:performance.now()-t,physicalRamMeasured:false,verification:'Reopen and conservative feature/page-count gate only; not full visual verification'});
+ }catch(e){try{sync?.close()}catch{}sync=null;try{if(dir&&/^cupe-[a-f0-9-]{36}\.pdf$/.test(name))await dir.removeEntry(name)}catch{}postMessage({type:'result',ok:false,phase,error:String(e?.message??e)});}
  finally{try{check?.destroy()}finally{doc?.destroy()}}
 };
+
+// The parent sends exactly one job only after this handshake.
+postMessage({type:'ready'});
