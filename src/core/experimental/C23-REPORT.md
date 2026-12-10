@@ -1,0 +1,15 @@
+# C23 — Resource-aware task scheduler
+
+Predecessor: C22 `80f9ba362d6dc0fcc47d684287b28c35b23db51f`. Standalone research module; no production or existing pipeline integration. The locally reconstructed C22 ledger was verified against its upstream Git blob `3882dcf2304de1823d2b6b05cfdab90331f3c5b4`.
+
+## Design
+- Scheduler owns its C22 ledger. Atomic admission across declared memory bytes, temporary bytes, CPU slots, worker slots. Separate active and pending bounds (defaults 4 and 32). Oversized, empty or invalid resource requests and full queues reject without starting work.
+- Three integer priorities (0–2), FIFO among runnable jobs of equal priority. Selection does not sort the queue. Each pending job ages by intervening dispatches; after 8 by default, the oldest aged job becomes a barrier until it fits. This reduces starvation, at the potential cost of utilization. It does not guarantee a wall-clock wait bound or preempt running jobs.
+- Queued cancellation removes work immediately; active cancellation is cooperative and retains resources until cleanup succeeds. Both task failures and cancelled active jobs run cleanup. Cleanup failure poisons the scheduler, rejects pending jobs, and quarantines the lease. Explicit close retries prior quarantines; a newly failed cleanup during close requires another close call. Concurrent and reentrant close share a drain. Caller-supplied cleanup must be retry-safe.
+- Jobs must be trusted cooperative adapters: reserve accurate resource estimates, stop resource use before cleanup resolves, and never retain admitted buffers, workers or files in returned values. No physical RAM limit, CPU utilization cap, disk quota, forced termination, external deadline, persistent crash recovery or automatic worker creation is implemented here. An uncooperative task can block close. Queue metadata is bounded by count, not byte size; callers must avoid large payloads captured in pending closures.
+
+## Local evidence
+Linux Node v22.16.0. `node --test c23.test.mjs`: 13 passed, 0 failed, 0 skipped. Tests cover priority/FIFO, bounded bypass, resource-blocked fairness barrier, invalid/oversized admission, queue backpressure, queued/active cancellation, cancellation during cleanup, quarantine and retry, ordinary errors, reentrant close, 20 actual Node worker jobs and 1,000 synthetic queued tasks. In worker fixture, peak admitted concurrency was 2, peak estimated memory 80 units of 100; these are accounting test values, not measured worker RAM. All worker jobs were terminated before their reservations were released. No speedup claim; test elapsed times are not production benchmarks.
+
+## Remaining gates
+Full C20–C23 regression and migration of pipeline, buffer, storage and worker adapters into a common scheduler remain pending. C24 should address crash recovery and fault injection; C25 must compare throughput, scheduling overhead, memory estimates and fairness against existing direct and sequential routes. Android and browser integration deferred. Main and Toolbox must remain unchanged.
