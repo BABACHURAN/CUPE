@@ -1,0 +1,112 @@
+{
+  "node": "v22.16.0",
+  "platform": "linux",
+  "arch": "x64",
+  "logicalCores": 5,
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "method": "7 samples per route, rotated order, one warmup per route; same task work and checksum; synthetic single-process JS, no actual workers in timed runs; staged mode uses C20 backend for every route; direct uses concurrency 1, both schedulers concurrency 4",
+  "results": [
+    {
+      "kind": "tiny",
+      "mode": "direct",
+      "concurrency": 1,
+      "count": 2048,
+      "medianMs": 0.25067900000004784,
+      "tasksPerSecond": 8169810.793882253,
+      "samplesMs": [
+        0.23614700000000255,
+        0.32690399999998476,
+        0.5805469999999957,
+        1.2933950000000038,
+        0.2322810000000004,
+        0.25067900000004784,
+        0.23320300000000316
+      ]
+    },
+    {
+      "kind": "tiny",
+      "mode": "bounded",
+      "concurrency": 4,
+      "count": 2048,
+      "medianMs": 2.718208000000004,
+      "tasksPerSecond": 753437.5588623082,
+      "samplesMs": [
+        9.19591899999999,
+        2.718208000000004,
+        9.438034000000016,
+        3.591998999999987,
+        1.7281720000000007,
+        2.5716919999999845,
+        1.9514589999999998
+      ]
+    },
+    {
+      "kind": "tiny",
+      "mode": "scheduler",
+      "concurrency": 4,
+      "count": 2048,
+      "medianMs": 17.256020999999976,
+      "tasksPerSecond": 118683.21208000401,
+      "samplesMs": [
+        41.188412,
+        24.237952999999976,
+        29.372163999999998,
+        16.315539,
+        16.652939000000003,
+        16.381770000000017,
+        17.256020999999976
+      ]
+    },
+    {
+      "kind": "staged-4KiB",
+      "mode": "direct",
+      "concurrency": 1,
+      "count": 2048,
+      "medianMs": 68.60429799999997,
+      "tasksPerSecond": 29852.35706369302,
+      "samplesMs": [
+        74.93453599999998,
+        74.07760099999996,
+        68.04729699999984,
+        68.60429799999997,
+        65.73387000000002,
+        72.50625500000001,
+        67.16145800000004
+      ]
+    },
+    {
+      "kind": "staged-4KiB",
+      "mode": "bounded",
+      "concurrency": 4,
+      "count": 2048,
+      "medianMs": 65.46235000000001,
+      "tasksPerSecond": 31285.158568245708,
+      "samplesMs": [
+        64.980772,
+        64.22473000000002,
+        68.25755499999991,
+        64.29432500000007,
+        74.25248499999998,
+        65.88238499999989,
+        65.46235000000001
+      ]
+    },
+    {
+      "kind": "staged-4KiB",
+      "mode": "scheduler",
+      "concurrency": 4,
+      "count": 2048,
+      "medianMs": 84.67541899999992,
+      "tasksPerSecond": 24186.476124788966,
+      "samplesMs": [
+        77.38857499999995,
+        80.35833400000001,
+        82.9932960000001,
+        98.86522500000001,
+        94.17286799999988,
+        84.67541899999992,
+        93.64984200000004
+      ]
+    }
+  ]
+}
