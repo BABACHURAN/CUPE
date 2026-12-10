@@ -1,0 +1,208 @@
+{
+  "generatedAt": "2026-12-10T05:48:28.861Z",
+  "nodeVersion": "v26.13.1",
+  "platform": "android",
+  "arch": "arm64",
+  "sha256": [
+    {
+      "sizeMiB": 1,
+      "strategy": "js-reference",
+      "actualAlg": "js-reference",
+      "wallMs": 75.81,
+      "readMs": 2.83,
+      "computeMs": 72.77,
+      "throughputMiBs": 13.19,
+      "estPeakKiB": 513,
+      "rssMiB": 67.6
+    },
+    {
+      "sizeMiB": 1,
+      "strategy": "js-optimized",
+      "actualAlg": "js-optimized",
+      "wallMs": 12.53,
+      "readMs": 2.06,
+      "computeMs": 10.48,
+      "throughputMiBs": 79.81,
+      "estPeakKiB": 257,
+      "rssMiB": 73.9
+    },
+    {
+      "sizeMiB": 1,
+      "strategy": "webcrypto",
+      "actualAlg": "webcrypto",
+      "wallMs": 9.64,
+      "readMs": 2.16,
+      "computeMs": 6.6,
+      "throughputMiBs": 103.73,
+      "estPeakKiB": 1024,
+      "rssMiB": 81.3
+    },
+    {
+      "sizeMiB": 1,
+      "strategy": "adaptive",
+      "actualAlg": "webcrypto",
+      "wallMs": 7.19,
+      "readMs": 1.68,
+      "computeMs": 5.39,
+      "throughputMiBs": 139.08,
+      "estPeakKiB": 1024,
+      "rssMiB": 87.3
+    },
+    {
+      "sizeMiB": 10,
+      "strategy": "js-reference",
+      "actualAlg": "js-reference",
+      "wallMs": 452.86,
+      "readMs": 22.28,
+      "computeMs": 428.89,
+      "throughputMiBs": 22.08,
+      "estPeakKiB": 513,
+      "rssMiB": 91.3
+    },
+    {
+      "sizeMiB": 10,
+      "strategy": "js-optimized",
+      "actualAlg": "js-optimized",
+      "wallMs": 125.52,
+      "readMs": 20.98,
+      "computeMs": 103.98,
+      "throughputMiBs": 79.67,
+      "estPeakKiB": 257,
+      "rssMiB": 97.9
+    },
+    {
+      "sizeMiB": 10,
+      "strategy": "webcrypto",
+      "actualAlg": "webcrypto",
+      "wallMs": 38.54,
+      "readMs": 11.61,
+      "computeMs": 24.97,
+      "throughputMiBs": 259.47,
+      "estPeakKiB": 10240,
+      "rssMiB": 165.8
+    },
+    {
+      "sizeMiB": 10,
+      "strategy": "adaptive",
+      "actualAlg": "js-optimized",
+      "wallMs": 124.01,
+      "readMs": 20.93,
+      "computeMs": 102.76,
+      "throughputMiBs": 80.64,
+      "estPeakKiB": 257,
+      "rssMiB": 176.2
+    },
+    {
+      "sizeMiB": 25,
+      "strategy": "js-reference",
+      "actualAlg": "js-reference",
+      "wallMs": 1112.47,
+      "readMs": 55.81,
+      "computeMs": 1056.02,
+      "throughputMiBs": 22.47,
+      "estPeakKiB": 513,
+      "rssMiB": 141.3
+    },
+    {
+      "sizeMiB": 25,
+      "strategy": "js-optimized",
+      "actualAlg": "js-optimized",
+      "wallMs": 307.65,
+      "readMs": 54.49,
+      "computeMs": 253.02,
+      "throughputMiBs": 81.26,
+      "estPeakKiB": 257,
+      "rssMiB": 154.1
+    },
+    {
+      "sizeMiB": 25,
+      "strategy": "webcrypto",
+      "actualAlg": "webcrypto",
+      "wallMs": 84.3,
+      "readMs": 34.28,
+      "computeMs": 45.98,
+      "throughputMiBs": 296.56,
+      "estPeakKiB": 25600,
+      "rssMiB": 191
+    },
+    {
+      "sizeMiB": 25,
+      "strategy": "adaptive",
+      "actualAlg": "js-optimized",
+      "wallMs": 308.12,
+      "readMs": 49.37,
+      "computeMs": 258.24,
+      "throughputMiBs": 81.14,
+      "estPeakKiB": 257,
+      "rssMiB": 164.4
+    }
+  ],
+  "qpdfLifecycle": [
+    {
+      "mode": "cold",
+      "totalMs": 402.36,
+      "maxWasmLinearMiB": 16.44,
+      "recycles": 0
+    },
+    {
+      "mode": "warm-uncached",
+      "totalMs": 225.26,
+      "maxWasmLinearMiB": 16.44,
+      "recycles": 0
+    },
+    {
+      "mode": "persistent-cached",
+      "totalMs": 186.34,
+      "maxWasmLinearMiB": 16.44,
+      "recycles": 0
+    },
+    {
+      "mode": "persistent-reused",
+      "totalMs": 89.33,
+      "maxWasmLinearMiB": 16.44,
+      "recycles": 0
+    }
+  ],
+  "transport": [
+    {
+      "images": 12,
+      "binaryJsonBytes": 2475,
+      "binaryDataBytes": 311,
+      "base64JsonBytes": 2671,
+      "jsonReductionPct": 7.34,
+      "binaryPipelineMs": 40.55,
+      "outputPdfBytes": 3419
+    },
+    {
+      "images": 32,
+      "binaryJsonBytes": 6555,
+      "binaryDataBytes": 828,
+      "base64JsonBytes": 7051,
+      "jsonReductionPct": 7.03,
+      "binaryPipelineMs": 43.07,
+      "outputPdfBytes": 8238
+    }
+  ],
+  "endToEnd": [
+    {
+      "fixture": "12-image-uncompressed-scan",
+      "route": "qpdf-only",
+      "inputBytes": 39835,
+      "outputBytes": 3091,
+      "savedPct": 92.24,
+      "imagesProcessed": 0,
+      "wallMs": 62.68,
+      "rssMiB": 128.8
+    },
+    {
+      "fixture": "12-image-uncompressed-scan",
+      "route": "c19-9-integrated",
+      "inputBytes": 39835,
+      "outputBytes": 3419,
+      "savedPct": 91.42,
+      "imagesProcessed": 12,
+      "wallMs": 71.62,
+      "rssMiB": 129.5
+    }
+  ]
+}

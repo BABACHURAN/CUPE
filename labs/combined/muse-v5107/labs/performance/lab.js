@@ -13,7 +13,12 @@ import {eligibleMonoImages} from '../../src/pdf/v5/mono-embedded.js';
 import {planExtractionBatches} from '../../src/pdf/v5/extraction-plan.js';
 import {dynamicBatchSize,planPatchRounds,estimatePatchBytes} from '../../src/pdf/v5/multipass.js';
 import {PatchJsonWriter} from '../../src/pdf/v5/patch-stream.js';
-import {hashBlob} from '../../src/pdf/v5/blob-sha256.js';
+import {hashBlob, hashBlobInWorker, createSha256Tracker} from '../../src/pdf/v5/blob-sha256.js';
+import {createWorkerPool} from '../../../src/core/experimental/worker-pool.js';
+import {createInspectionCache} from '../../src/pdf/v5/qpdf-lifecycle.js';
+import {createStagedBinaryPatch} from '../../src/pdf/v5/staged-binary-patch.js';
+import {inventoryAllEligibleImages, planByteBudgetedBatches, processByteBudgetedImages} from '../../src/pdf/v5/byte-budget-planner.js';
+import {classifyDocument, planCompressionRoute} from '../../src/pdf/v5/compression-planner.js';
 import {eligibleImages,makePatch,sameCustomInventory,sameImageDict} from '../../src/pdf/v5/embedded.js';
 import {inspectPdfJson,sameInventory} from '../../src/pdf/v5/inspect.js';
 import {createMemoryMonitor} from '../codec-suite-v34/memory.js';
@@ -31,7 +36,7 @@ const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-25
 let assets=null,busy=false,controller=null,output=null,report=null,abortRequestedAt=null;
 const sessionRuns=[]; // summaries for the downloadable combined JSON report
 const status=s=>$('status').textContent=s;
-function sync(){$('route').disabled=busy;$('retention').disabled=busy;$('profile').disabled=busy;$('jpegProfile').disabled=busy;$('allowGrayscale').disabled=busy;$('large').disabled=busy||!dm||dm<4;$('setup').disabled=busy||!!assets;$('run').disabled=busy||!assets||!$('file').files.length;$('stability').disabled=busy||!assets||!$('file').files.length;$('file').disabled=busy;$('cancel').disabled=!busy;$('pdf').disabled=busy||!output;$('report').disabled=busy||!report;$('combined').disabled=busy||!sessionRuns.length;}
+function sync(){$('route').disabled=busy;if($('plannerMode'))$('plannerMode').disabled=busy;$('retention').disabled=busy;$('profile').disabled=busy;$('jpegProfile').disabled=busy;$('allowGrayscale').disabled=busy;$('large').disabled=busy||!dm||dm<4;$('setup').disabled=busy||!!assets;$('run').disabled=busy||!assets||!$('file').files.length;$('stability').disabled=busy||!assets||!$('file').files.length;$('file').disabled=busy;$('cancel').disabled=!busy;$('pdf').disabled=busy||!output;$('report').disabled=busy||!report;$('combined').disabled=busy||!sessionRuns.length;}
 function findXObjectRefs(docJson,ref){
  const out=[];
  const walk=(v)=>{if(Array.isArray(v)){for(const x of v)walk(x);}else if(v&&typeof v==='object'){if(v['/XObject']&&typeof v['/XObject']==='object'){for(const [name,r] of Object.entries(v['/XObject']))if(r===ref)out.push({name});}for(const x of Object.values(v))walk(x);}};
@@ -252,18 +257,41 @@ async function runOnce(file,opts={}){
  let vault=null,vaultBudget=null,vaultStore=null;
  const deadline=ownController?setTimeout(()=>controller?.abort(new DOMException('Research job deadline','AbortError')),300000):null;
  sync();
- report={revision:'cupe-c19-performance-1',route,retention:sequential?'c18-opfs-experimental':'muse-browser-baseline',runId,sourceTransport:'hybrid-size-admission',largeOptIn:$('large').checked,inputCapBytes:getLimit(),profile:$('profile').value,jpegProfile:$('jpegProfile').value,allowGrayscale:$('jpegProfile').value==='extreme'&&$('allowGrayscale').checked,device:{deviceMemoryGiB:dm,logicalCores:navigator.hardwareConcurrency??null},source:{bytes:file.size,sha256:null},stages:[],candidates:[{name:'original',bytes:file.size,validated:true}],cupePasses:{},staging:{mode:dir?'opfs':'memory-fallback',staged:[],leftovers:null},status:'running',selected:'original',outputBytes:file.size,quality:'independent-render-not-run'};
- const run=async(phase,b,label,extra={})=>{monitor.mark(label);status(label);const at=performance.now();const r=await profiler.measure('QPDF '+phase,()=>worker(phase,b,signal,extra));report.stages.push({phase:label,...r.metrics,hostWallMs:performance.now()-at});return r;};
- const inspectRaw=async(b,label)=>JSON.parse(new TextDecoder().decode((await run('inspect',b,label)).result));
- const inspect=async(b,label)=>inspectPdfJson(await inspectRaw(b,label),{large:b.size>16*MiB});
- const encode=(spec,extracted,media)=>profiler.measure('Image codec + worker',()=>new Promise((resolve,reject)=>{let w,t,at,done=false;const finish=(e,r)=>{if(done)return;done=true;clearTimeout(t);if(at)clearTimeout(at);signal.removeEventListener('abort',abort);w?.terminate();e?reject(e):resolve(r);};const abort=()=>{try{w?.postMessage({type:'abort'});}catch{} if(!done)at=setTimeout(()=>finish(signal.reason??Error('cancelled')),250);};try{signal.throwIfAborted();w=new Worker('../pdf/image-worker.js',{type:'module'});signal.addEventListener('abort',abort,{once:true});t=setTimeout(()=>finish(Error('image-deadline')),45000);w.onmessage=({data:r})=>r?.aborted?finish(signal.reason??Error('cancelled')):finish(null,r);w.onerror=()=>finish(Error('image-worker-error'));w.postMessage({spec,extracted,profile:report.profile,jpegProfile:report.jpegProfile,allowGrayscale:report.allowGrayscale,mediaW:media?media[2]-media[0]:null,mediaH:media?media[3]-media[1]:null});}catch(e){finish(e);}}));
+ const shaTracker=createSha256Tracker();
+ let qpdfPool=null,imgPool=null;
+ const inspCache=createInspectionCache(2);
+ if(plan.integrated){
+  qpdfPool=createWorkerPool({size:1,reuse:true,factory:()=>new Worker('../pdf/qpdf-worker.js')});
+  imgPool=createWorkerPool({size:2,reuse:true,factory:()=>new Worker('../pdf/image-worker.js',{type:'module'})});
+ }
+ report={revision:plan.integrated?'cupe-c19-9-1-preview':'cupe-c19-9-1-reference',route,plannerMode:$('plannerMode')?.value??'balanced',retention:sequential?'c18-opfs-experimental':'muse-browser-baseline',runId,sourceTransport:plan.integrated?'workerfs-persistent-binary':'hybrid-size-admission',hashStrategy:plan.integrated?'adaptive-worker':'js-reference',largeOptIn:$('large').checked,inputCapBytes:getLimit(),profile:$('profile').value,jpegProfile:$('jpegProfile').value,allowGrayscale:$('jpegProfile').value==='extreme'&&$('allowGrayscale').checked,device:{deviceMemoryGiB:dm,logicalCores:navigator.hardwareConcurrency??null},source:{bytes:file.size,sha256:null},stages:[],candidates:[{name:'original',bytes:file.size,validated:true}],cupePasses:{},staging:{mode:dir?'opfs':'memory-fallback',staged:[],leftovers:null},status:'running',selected:'original',outputBytes:file.size,quality:'independent-render-not-run'};
+ const run=async(phase,b,label,extra={})=>{
+  monitor.mark(label);status(label);const at=performance.now();
+  const r=await profiler.measure('QPDF '+phase,()=>plan.integrated
+   ?qpdfPool.run({phase,input:b,js:assets[0],wasm:assets[1],sourceId:extra.sourceId??null,preferWorkerFs:true,...extra},{signal,timeoutMs:90000})
+   :worker(phase,b,signal,extra));
+  report.stages.push({phase:label,...r.metrics,hostWallMs:performance.now()-at});return r;
+ };
+ const inspectRaw=async(b,label,cacheKey=null)=>{
+  if(cacheKey){const hit=inspCache.get(cacheKey);if(hit)return hit;}
+  const parsed=JSON.parse(new TextDecoder().decode((await run('inspect',b,label,{sourceId:cacheKey})).result));
+  if(cacheKey)inspCache.set(cacheKey,parsed);
+  return parsed;
+ };
+ const inspect=async(b,label,cacheKey=null)=>inspectPdfJson(await inspectRaw(b,label,cacheKey),{large:b.size>16*MiB});
+ const encode=(spec,extracted,media,binaryStream=null,header=null)=>profiler.measure('Image codec + worker',()=>plan.integrated
+  ?imgPool.run({spec,binaryStream,header,profile:report.profile,jpegProfile:report.jpegProfile,allowGrayscale:report.allowGrayscale,returnBinary:true},{signal,timeoutMs:45000,transfer:binaryStream?[binaryStream.bytes]:[]})
+  :new Promise((resolve,reject)=>{let w,t,at,done=false;const finish=(e,r)=>{if(done)return;done=true;clearTimeout(t);if(at)clearTimeout(at);signal.removeEventListener('abort',abort);w?.terminate();e?reject(e):resolve(r);};const abort=()=>{try{w?.postMessage({type:'abort'});}catch{} if(!done)at=setTimeout(()=>finish(signal.reason??Error('cancelled')),250);};try{signal.throwIfAborted();w=new Worker('../pdf/image-worker.js',{type:'module'});signal.addEventListener('abort',abort,{once:true});t=setTimeout(()=>finish(Error('image-deadline')),45000);w.onmessage=({data:r})=>r?.aborted?finish(signal.reason??Error('cancelled')):finish(null,r);w.onerror=()=>finish(Error('image-worker-error'));w.postMessage({spec,extracted,profile:report.profile,jpegProfile:report.jpegProfile,allowGrayscale:report.allowGrayscale,mediaW:media?media[2]-media[0]:null,mediaH:media?media[3]-media[1]:null});}catch(e){finish(e);}}));
  const measuredStage=(...args)=>profiler.measure('OPFS candidate write',()=>stageBlob(...args));
  const ctx={run,inspect,inspectRaw,encode,signal,monitor,report,dir,runId};
- const validate=async(blob,label,okFn)=>{
-  try{const inv=await inspect(blob,'Inspect '+label);if(!okFn(inv))return {ok:false,reason:'inventory-mismatch',inventory:inv};await run('check',blob,'Check '+label);return {ok:true,inventory:inv};}
+ const validate=async(blob,label,okFn,cacheKey=null)=>{
+  try{const inv=await inspect(blob,'Inspect '+label,cacheKey);if(!okFn(inv))return {ok:false,reason:'inventory-mismatch',inventory:inv};await run('check',blob,'Check '+label,{sourceId:cacheKey});return {ok:true,inventory:inv};}
   catch(e){signal.throwIfAborted();return {ok:false,reason:String(e.message??e).slice(0,120)};}
  };
- const shaOf=async b=>profiler.measure('SHA-256',()=>hashBlob(b,{signal})); // V5.10.7: hashBlob for ALL sizes — the whole-file arrayBuffer() branch was an uninterruptible span on abort.
+ const shaOf=async b=>profiler.measure('SHA-256',async()=>{
+  if(plan.integrated){const r=await hashBlobInWorker(b,{signal,strategy:'adaptive',budgetAvailableBytes:8*MiB});shaTracker.record(r);return r.digest;}
+  return hashBlob(b,{signal,strategy:'js-reference'});
+ });
  const offer=async(name,blob)=>{
    if(!vault||blob.size>=file.size)return;
    const expected=await shaOf(blob);const source=(async function*(){for(let i=0;i<blob.size;i+=256*1024){signal.throwIfAborted();yield new Uint8Array(await blob.slice(i,i+256*1024).arrayBuffer());}})();
@@ -276,10 +304,62 @@ async function runOnce(file,opts={}){
   if(sequential){if(!dir)throw Error('OPFS required for experimental retention; choose baseline if unavailable');vaultBudget=createBudget(512*1024);const backend=await opfsBackend({root:dir});vaultStore=createTempStore({budget:vaultBudget,backend,chunkBytes:256*1024,maxBytes:2*file.size,maxFiles:2});vault=createCandidateVault({store:vaultStore});report.vault={offers:[],storage:null,cleanup:null};}
   const header=new TextDecoder().decode(await file.slice(0,8).arrayBuffer());if(!header.startsWith('%PDF-'))throw Error('not-pdf');
   report.source.sha256=await shaOf(file);signal.throwIfAborted();
-  const originalJson=await inspectRaw(file,'Inspect original');report.source.encrypted=originalJson.encrypt?.encrypted??null;
-  if(report.source.encrypted===true){report.reason='encrypted-original-retained';report.status='complete';status('Encrypted document: original retained.');return report;}
+  const originalJson=await inspectRaw(file,'Inspect original',report.source.sha256);report.source.encrypted=originalJson.encrypt?.encrypted??null;
+  if(report.source.encrypted===true){output=file;report.outputSha256=report.source.sha256;report.reason='encrypted-original-retained';report.status='complete';status('Encrypted document: original retained.');return report;}
   const a=inspectPdfJson(originalJson,{large:file.size>16*MiB});report.source.inventory=a;
-  if(a.protectedFeatures.length){report.reason='protected-or-complex-features';}
+  if(plan.integrated){
+   const cls=classifyDocument(originalJson,a,{sourceBytes:file.size});
+   const pRoute=planCompressionRoute(cls,{mode:report.plannerMode,jpegProfile:report.jpegProfile,allowGrayscale:report.allowGrayscale});
+   report.classification=cls;report.plannerRoute={...pRoute,requestedSecondPass:pRoute.runSecondPass,runSecondPass:false,codecProfile:report.profile,route:pRoute.runImagePass?'cupe-single-binary':pRoute.route,allowDownsample:false};
+   if(report.profile==='layered'&&report.jpegProfile==='lossless')throw Error('layered-profile-requires-explicit-lossy-mode');
+  }
+  if(a.protectedFeatures.length){output=file;report.outputSha256=report.source.sha256;report.reason='protected-or-complex-features';}
+  else if(plan.integrated){
+   await run('check',file,'Check original structure',{sourceId:report.source.sha256});
+   const pRoute=report.plannerRoute;
+   let qpdfRef=null;
+   if(pRoute.runQpdfCompress){
+    try{
+     const r=await run('compress',file,'Recompress PDF streams (QPDF baseline)',{sourceId:report.source.sha256});
+     const candidate=new Blob([r.result],{type:'application/pdf'});
+     const v=await validate(candidate,'QPDF reference candidate',inv=>sameInventory(a,inv),'qpdf-ref-'+runId);
+     if(v.ok&&candidate.size<file.size){qpdfRef=candidate;report.candidates.push({name:'qpdf-reference-candidate',bytes:candidate.size,validated:true});if(vault){await offer('qpdf-reference-candidate',candidate);qpdfRef=null;}}
+    }catch(e){signal.throwIfAborted();report.referenceError=String(e.message??e).slice(0,120);}
+   }
+   let cupeBlob=null;
+   if(pRoute.runImagePass&&!dir){report.cupePasses.original={skipped:'opfs-required-for-binary-patches'};}
+   if(pRoute.runImagePass&&dir){
+    const invAll=inventoryAllEligibleImages(originalJson,{guarded:report.jpegProfile!=='lossless',maxSingleDecodedBytes:4*MiB});
+    const batches=planByteBudgetedBatches(invAll.admitted,{batchDecodedBudget:4*MiB,maxBatchImages:8,maxSingleDecodedBytes:4*MiB});
+    const patchDir=await dir.getDirectoryHandle('binary-streams',{create:true});
+    const staged=createStagedBinaryPatch(patchDir,{maxBytes:Math.min(file.size,28*MiB)});let patchHeader=null;
+    // Dedup/repoint and downsampling are held until independent preservation tests pass.
+    report.cupePasses.original={tag:'c19-9-1-bounded',inventory:{totalFound:invAll.totalFound,totalAdmitted:invAll.totalAdmitted,totalSkipped:invAll.totalSkipped,skipped:invAll.skipped,dictionarySkippedCounts:invAll.dictionarySkippedCounts},batches:batches.length,processed:0,accepted:0};
+    const detail=report.cupePasses.original;
+    try{
+     const proc=await processByteBudgetedImages({
+      batches,maxConcurrentWorkers:2,signal,
+      extractBatch:async(ids)=>{const ex=await run('extract-binary',file,'Extract binary batch ('+ids.length+')',{objectIds:ids,sourceId:report.source.sha256});if(!patchHeader&&ex.result?.header)patchHeader=ex.result.header;return ex.result;},
+      encodeImage:async(spec,bundle)=>{const stream=bundle?.streams?.[spec.id];if(!stream)return {ok:false,error:'missing-extracted-stream'};delete bundle.streams[spec.id];const enc=await encode(spec,null,null,stream,patchHeader);if(!enc?.ok)return {ok:false,error:enc?.error??'encode-rejected'};if(enc.binary)return {ok:true,dict:enc.binary.dict,bytes:new Uint8Array(enc.binary.bytes),decision:enc.decision};return {ok:true,decision:enc.decision};},
+      persistStream:async(id,dict,bytes)=>profiler.measure('OPFS binary stream write',()=>staged.persist(id,dict,bytes)),
+     });
+     Object.assign(detail,{processed:proc.processedCount,accepted:proc.acceptedCount,peakBatchDecodedBytes:proc.peakBatchDecodedBytes,decisions:proc.decisions,runtimeSkipped:proc.runtimeSkipped,staged:staged.stats()});
+     if(patchHeader&&staged.stats().files){
+      const bp=await staged.build(patchHeader);
+      const pr=await run('patch-binary',file,'Write CUPE candidate (OPFS binary datafile)',{sourceId:report.source.sha256,patchJson:bp.patchJson,datafileBlobs:bp.datafileBlobs});
+      const cb=new Blob([pr.result],{type:'application/pdf'});
+      const v=await validate(cb,'CUPE binary candidate',inv=>sameCustomInventory(a,inv),'cupe-bin-'+runId);
+      if(v.ok&&cb.size<file.size){cupeBlob=cb;report.candidates.push({name:'cupe-embedded-candidate',bytes:cb.size,validated:true});if(vault){await offer('cupe-embedded-candidate',cb);cupeBlob=null;}}else detail.validation=v.reason??'not-smaller';
+     }
+    }catch(e){signal.throwIfAborted();detail.error=String(e.message??e).slice(0,180);detail.staged=staged.stats();}
+   }
+   const best=[...report.candidates].sort((x,y)=>x.bytes-y.bytes)[0];
+   if(vault&&best.name!=='original'){const meta=vault.best();if(meta?.label!==best.name||meta.size!==best.bytes)throw Error('vault-selection-mismatch');const parts=[];await profiler.measure('OPFS winner read',()=>vault.read(c=>parts.push(c),{signal}));output=new Blob(parts,{type:'application/pdf'});if(output.size!==best.bytes)throw Error('vault-size-mismatch');}
+   else output=best.name==='original'?file:best.name==='qpdf-reference-candidate'?qpdfRef:cupeBlob;
+   report.selected=best.name;report.outputBytes=best.bytes;report.outputSha256=await shaOf(output);
+   if(vault&&best.name!=='original'&&report.vault.offers.find(x=>x.name===best.name)?.sha256!==report.outputSha256)throw Error('vault-output-hash-mismatch');
+   report.reason=best.name==='original'?'original-retained':'smaller-structural-candidate';
+  }
   else{
    await run('check',file,'Check original structure');
    let qpdfRef=null,qpdfRefJson=null,qpdfRefInv=null;
@@ -335,6 +415,9 @@ async function runOnce(file,opts={}){
  }catch(e){output=null;report.selected='original';report.outputBytes=file.size;report.reason=String(e.message??e).slice(0,180);report.status=signal.aborted?'cancelled':/^(inspection-budget:|object-or-page-budget|graph-budget)/.test(report.reason)?'retained-budget':'failed';status(report.status+': '+report.reason+' — original retained.');}
  finally{
   if(deadline)clearTimeout(deadline);
+  if(qpdfPool)await qpdfPool.close().catch(()=>{});
+  if(imgPool)await imgPool.close().catch(()=>{});
+  if(plan.integrated)report.sha256Summary=shaTracker.summary();
   report.wallMs=performance.now()-start;report.memory=monitor.stop();
   if(abortRequestedAt!==null)report.cancelLatencyMs=Math.round(performance.now()-abortRequestedAt);
   if(vault){report.vault.storage=vaultStore.stats();try{await profiler.measure('OPFS vault cleanup',()=>vault.close());report.vault.cleanup={files:vaultStore.stats().files,reservedBytes:vaultBudget.used};vaultBudget.close();}catch(e){report.vault.cleanup={error:String(e.message??e)};report.status='failed';output=null;status('Vault cleanup failed');}}
@@ -382,4 +465,4 @@ $('report').onclick=()=>report&&save(new Blob([JSON.stringify(report,null,2)],{t
 $('combined').onclick=()=>{if(!sessionRuns.length)return;save(new Blob([JSON.stringify({revision:'cupe-c19-performance-1',lab:'real-pdf-v5107-general',generatedAt:new Date().toISOString(),device:{deviceMemoryGiB:dm,logicalCores:navigator.hardwareConcurrency??null},runs:sessionRuns},null,2)],{type:'application/json'}),'cupe-c19-combined-'+Date.now()+'.json');};
 sync();
 // Automation hooks (CDP / Playwright): read-only views of lab state.
-window.__cupeV5107={version:'cupe-c19-performance-1',get report(){return report},get sessionRuns(){return sessionRuns},get output(){return output},get busy(){return busy},get assetsReady(){return !!assets}};
+window.__cupeV5107={version:'cupe-c19-9-1-preview',get report(){return report},get sessionRuns(){return sessionRuns},get output(){return output},get busy(){return busy},get assetsReady(){return !!assets}};

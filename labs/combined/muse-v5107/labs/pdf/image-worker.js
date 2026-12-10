@@ -51,15 +51,20 @@ const JPEG_PROFILES=Object.freeze({
  // replaced per job; an abort reply is {ok:false,aborted:true} so the
  // orchestrator cancels the run instead of recording an 'original'.
 let abortCtl=new AbortController();
-self.onmessage=async({data:m})=>{
- if(m?.type==='abort'){abortCtl.abort();postMessage({ok:false,aborted:true,error:'aborted'});return;}
+self.onmessage=async({data})=>{
+ const jobId=data?.id;
+ const m=data?.payload??data;
+ const reply=(res,transfer=[])=>postMessage(jobId!==undefined?{id:jobId,ok:res.ok,value:res,error:res.error}:res,transfer);
+ if(m?.type==='abort'){abortCtl.abort();reply({ok:false,aborted:true,error:'aborted'});return;}
  abortCtl=new AbortController();const signal=abortCtl.signal;
  try{
  const {spec,extracted,profile='exact',jpegProfile='lossless',allowGrayscale=false}=m;
  const guarded=profile!=='exact',layered=profile==='layered';
  const jp=JPEG_PROFILES[jpegProfile]??JPEG_PROFILES.lossless;
- const stream=extracted?.qpdf?.[1]?.[spec.id]?.stream;if(!stream||!sameImageDict(spec.dict,stream.dict))throw Error('object-dictionary-mismatch');
- const encoded=from64(stream.data,signal),{w,h,c,filter}=spec,n=w*h*c;let raw,jpegInfo=null;
+ const stream=m.binaryStream??extracted?.qpdf?.[1]?.[spec.id]?.stream;if(!stream||!sameImageDict(spec.dict,stream.dict))throw Error('object-dictionary-mismatch');
+ const header=m.binaryStream?m.header:extracted.qpdf[0];
+ const encoded=m.binaryStream?(stream.bytes instanceof ArrayBuffer?new Uint8Array(stream.bytes):null):from64(stream.data,signal);if(!encoded||encoded.byteLength>edgeToneLimits.rawBytes)throw Error('encoded-budget');
+ const {w,h,c,filter}=spec,n=w*h*c;let raw,jpegInfo=null;
  if(spec.bits===1){
   const stride=Math.ceil(w/8),size=stride*h;let p;
   if(filter==='/CCITTFaxDecode')p=decodeFaxSamples(encoded,spec);
@@ -70,9 +75,11 @@ self.onmessage=async({data:m})=>{
   const dict={...stream.dict,'/Filter':r.filter};delete dict['/Length'];delete dict['/DecodeParms'];
   if(r.filter==='/CCITTFaxDecode')dict['/DecodeParms']={'/K':-1,'/Columns':w,'/Rows':h,'/BlackIs1':false};
   const estimated=r.blob.size+JSON.stringify(dict).length;
-  if(estimated+128>=encoded.length+JSON.stringify(stream.dict).length){postMessage({ok:true,decision:{id:spec.id,selected:'original',sourceBytes:encoded.length,attempts}});return;}
+  if(estimated+128>=encoded.length+JSON.stringify(stream.dict).length){reply({ok:true,decision:{id:spec.id,selected:'original',sourceBytes:encoded.length,attempts}});return;}
   const z=new Uint8Array(await r.blob.arrayBuffer());
-  postMessage({ok:true,object:{stream:{dict,data:b64(z,signal)}},header:extracted.qpdf[0],decision:{id:spec.id,selected:r.codec,sourceBytes:encoded.length,outputBytes:z.length,exact:true,attempts}});return;
+  const decision={id:spec.id,selected:r.codec,sourceBytes:encoded.length,outputBytes:z.length,exact:true,attempts};
+  if(m.returnBinary)reply({ok:true,binary:{dict,bytes:z.buffer},header,decision},[z.buffer]);
+  else reply({ok:true,object:{stream:{dict,data:b64(z,signal)}},header,decision});return;
  }
  if(filter==='/FlateDecode'){if(spec.predictor===15){const predicted=await inflate(encoded,n+h,signal);raw=decodePngRows(predicted,w,h,c,signal);}else raw=await inflate(encoded,n,signal);}
  else if(filter==='/DCTDecode'){const d=decodeJpeg(encoded);signal.throwIfAborted();if(d.width!==w||d.height!==h||d.colors!==c)throw Error('jpeg-dimensions');raw=d.pixels;jpegInfo={sampling:d.sampling,sourceBytes:encoded.length};}
@@ -160,8 +167,13 @@ self.onmessage=async({data:m})=>{
   attempts.push({codec:'spatial-tone-e2',reason:'gated-'+gate.reasons.lossy,metrics:content});
   attempts.push({codec:'erl-fused',reason:'gated-'+gate.reasons.lossy,metrics:content});
  }
- if(!best){postMessage({ok:true,decision:{id:spec.id,selected:'original',sourceBytes:encoded.length,attempts}});return;}
+ if(!best){reply({ok:true,decision:{id:spec.id,selected:'original',sourceBytes:encoded.length,attempts}});return;}
  const z=new Uint8Array(await best.blob.arrayBuffer());
- postMessage({ok:true,object:{stream:{dict:best.dict,data:b64(z,signal)}},header:extracted.qpdf[0],decision:{id:spec.id,selected:best.codec,sourceBytes:encoded.length,outputBytes:z.length,exact:best.codec.startsWith('exact-')&&filter!=='/DCTDecode',resized:!!resizeInfo,resize:resizeInfo,jpegSource:jpegInfo,psnr:best.psnr??null,attempts}});
- }catch(e){if(signal.aborted)postMessage({ok:false,aborted:true,error:String(e.message??e).slice(0,120)});else postMessage({ok:false,error:String(e.message??e).slice(0,120)});}
+ if(m.returnBinary){
+  const transferBuf=z.buffer;
+  reply({ok:true,binary:{dict:best.dict,bytes:transferBuf},header,decision:{id:spec.id,selected:best.codec,sourceBytes:encoded.length,outputBytes:z.length,exact:best.codec.startsWith('exact-')&&filter!=='/DCTDecode',resized:!!resizeInfo,resize:resizeInfo,jpegSource:jpegInfo,psnr:best.psnr??null,attempts}},[transferBuf]);
+ }else{
+  reply({ok:true,object:{stream:{dict:best.dict,data:b64(z,signal)}},header,decision:{id:spec.id,selected:best.codec,sourceBytes:encoded.length,outputBytes:z.length,exact:best.codec.startsWith('exact-')&&filter!=='/DCTDecode',resized:!!resizeInfo,resize:resizeInfo,jpegSource:jpegInfo,psnr:best.psnr??null,attempts}});
+ }
+ }catch(e){if(signal.aborted)reply({ok:false,aborted:true,error:String(e.message??e).slice(0,120)});else reply({ok:false,error:String(e.message??e).slice(0,120)});}
 };

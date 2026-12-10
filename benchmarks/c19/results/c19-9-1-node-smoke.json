@@ -1,0 +1,82 @@
+{
+  "environment": "Node v22.16.0 linux x64",
+  "limitations": "Real pinned QPDF WASM and image codecs; sequential protocol shim, disk staging adapter and MEMFS patch. Not Chrome/Android or WORKERFS/OPFS benchmark.",
+  "rows": [
+    {
+      "label": "mono12",
+      "pages": 12,
+      "processed": 12,
+      "accepted": 12,
+      "batches": 2,
+      "inputBytes": 103712,
+      "qpdfBytes": 4679,
+      "customBytes": 6276,
+      "selectedBytes": 4679,
+      "qpdfMs": 15.700227999999981,
+      "imageMs": 89.45581199999998,
+      "staged": {
+        "files": 12,
+        "bytes": 1164,
+        "maxBytes": 103712,
+        "maxFiles": 4096,
+        "backend": "node-disk-adapter"
+      },
+      "renderParity": {
+        "custom": true,
+        "reference": true,
+        "selected": true
+      }
+    },
+    {
+      "label": "gray12",
+      "pages": 12,
+      "processed": 12,
+      "accepted": 12,
+      "batches": 2,
+      "inputBytes": 791852,
+      "qpdfBytes": 5712,
+      "customBytes": 7383,
+      "selectedBytes": 5712,
+      "qpdfMs": 15.753097000000025,
+      "imageMs": 146.876059,
+      "staged": {
+        "files": 12,
+        "bytes": 2259,
+        "maxBytes": 791852,
+        "maxFiles": 4096,
+        "backend": "node-disk-adapter"
+      },
+      "renderParity": {
+        "custom": true,
+        "reference": true,
+        "selected": true
+      }
+    },
+    {
+      "label": "mono340",
+      "pages": 340,
+      "processed": 340,
+      "accepted": 340,
+      "batches": 43,
+      "inputBytes": 2934282,
+      "qpdfBytes": 118603,
+      "customBytes": 170865,
+      "selectedBytes": 118603,
+      "qpdfMs": 159.94336700000008,
+      "imageMs": 1498.839003,
+      "staged": {
+        "files": 340,
+        "bytes": 32980,
+        "maxBytes": 2934282,
+        "maxFiles": 4096,
+        "backend": "node-disk-adapter"
+      },
+      "renderParity": {
+        "custom": true,
+        "reference": true,
+        "selected": true
+      }
+    }
+  ],
+  "renderVerification": "Independent PyMuPDF default 72 DPI rendering, all pages, byte-for-byte raster comparison, synthetic fixtures only."
+}
