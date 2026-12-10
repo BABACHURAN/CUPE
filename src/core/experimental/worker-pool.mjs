@@ -3,8 +3,8 @@
 // Protocol: request {id,payload}, reply {id,ok,value} or {id,ok:false,error}.
 export function createWorkerPool({size=1,factory,reuse=true}={}){
   if(!Number.isSafeInteger(size)||size<1||typeof factory!=='function')throw new TypeError('Invalid worker pool');
-  const slots=Array.from({length:size},()=>({worker:null,failedWorker:null,job:null,retiring:null,off:[]}));
-  let closed=false,nextId=0,spawned=0,retired=0,completed=0;
+  const slots=Array.from({length:size},()=>({worker:null,failedWorker:null,job:null,retiring:null,invalid:false,off:[]}));
+  let closed=false,nextId=0,spawned=0,retired=0,completed=0,closePromise=null;
   function listen(w,type,fn){
     if(typeof w.on==='function'){w.on(type,fn);return()=>w.off(type,fn);}
     const wrapped=type==='message'?e=>fn(e.data):fn;
@@ -13,7 +13,7 @@ export function createWorkerPool({size=1,factory,reuse=true}={}){
   function retire(slot){
     if(slot.retiring)return slot.retiring;
     const w=slot.worker??slot.failedWorker;if(!w)return Promise.resolve();
-    slot.worker=null;
+    slot.worker=null;slot.invalid=true;
     slot.retiring=Promise.resolve().then(()=>w.terminate()).then(()=>{
       retired++;slot.failedWorker=null;
       for(const remove of slot.off)remove();slot.off=[];
@@ -21,9 +21,10 @@ export function createWorkerPool({size=1,factory,reuse=true}={}){
     return slot.retiring;
   }
   function spawn(slot){
-    const w=factory();slot.worker=w;spawned++;
+    const w=factory();slot.worker=w;slot.invalid=false;spawned++;
     const fault=e=>{
       if(slot.worker!==w)return;
+      slot.invalid=true; // A fault after a valid reply still invalidates this worker.
       if(slot.job)void slot.job.finish(false,e,true);
       else void retire(slot).catch(()=>{});
     };
@@ -40,7 +41,7 @@ export function createWorkerPool({size=1,factory,reuse=true}={}){
     async run(payload,{signal,transfer=[],timeoutMs=0}={}){
       if(closed)throw new Error('Worker pool closed');
       if(signal?.aborted)throw signal.reason??new Error('Aborted');
-      if(!Number.isFinite(timeoutMs)||timeoutMs<0)throw new RangeError('Invalid timeout');
+      if(!Number.isFinite(timeoutMs)||timeoutMs<0||timeoutMs>2147483647)throw new RangeError('Invalid timeout');
       const slot=slots.find(s=>!s.job&&!s.retiring);if(!slot)throw new Error('Worker pool busy: use bounded admission');
       const id=++nextId;
       return new Promise((resolve,reject)=>{
@@ -49,7 +50,7 @@ export function createWorkerPool({size=1,factory,reuse=true}={}){
         function finish(ok,value,discard=false){
           if(settled)return done;settled=true;clearTimeout(timer);signal?.removeEventListener('abort',abort);
           done=Promise.resolve().then(async()=>{
-            try{if(discard||!reuse||closed)await retire(slot);}catch(e){ok=false;value=e;}
+            try{if(discard||slot.invalid||!reuse||closed)await retire(slot);}catch(e){value=ok?e:new AggregateError([value,e],`Worker failure and termination failure: ${String(e?.message??e)}`);ok=false;}
             slot.job=null;
             if(ok){completed++;resolve(value);}else reject(value);
           });return done;
@@ -64,10 +65,15 @@ export function createWorkerPool({size=1,factory,reuse=true}={}){
         }catch(e){void finish(false,e,true);}
       });
     },
-    async close(){closed=true;await Promise.all(slots.map(async s=>{
-      if(s.job)await s.job.finish(false,new Error('Worker pool closed'),true);
-      await retire(s);
-    }));},
+    close(){
+      closed=true;if(closePromise)return closePromise;
+      // Drain every slot even if a different worker fails to terminate.
+      closePromise=Promise.allSettled(slots.map(async s=>{
+        if(s.job)await s.job.finish(false,new Error('Worker pool closed'),true);
+        await retire(s);
+      })).then(results=>{const errors=results.filter(r=>r.status==='rejected').map(r=>r.reason);if(errors.length)throw new AggregateError(errors,'Worker pool close failed');}).finally(()=>{closePromise=null;});
+      return closePromise;
+    },
     stats(){return {size,spawned,retired,completed,busy:slots.filter(s=>s.job||s.retiring).length,live:slots.filter(s=>s.worker||s.failedWorker||s.retiring).length,closed};}
   };
 }
