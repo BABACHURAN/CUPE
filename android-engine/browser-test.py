@@ -36,7 +36,7 @@ try:
   browser=pw.chromium.launch();ctx=browser.new_context(accept_downloads=True)
   # No external network requests allowed from the lab.
   ctx.route('**/*',lambda route:route.continue_() if route.request.url.startswith(url) else route.abort())
-  page=ctx.new_page();page.goto(url)
+  page=ctx.new_page();page.on('pageerror',lambda e:print('PAGEERROR',str(e),flush=True));page.on('requestfailed',lambda r:print('REQUESTFAILED',r.url,r.failure,flush=True));page.on('console',lambda m:print('BROWSER',m.type,m.text[:300],flush=True) if m.type in ('error','warning') else None);page.goto(url)
   def entries():return page.evaluate('''async()=>{let a=[];for await(const k of (await navigator.storage.getDirectory()).keys())a.push(k);return a.filter(x=>x.startsWith("cupe-"))}''')
   def report():
    page.wait_for_function("document.querySelector('#run').disabled === false && document.querySelector('#export').disabled === false",timeout=200000)
@@ -44,14 +44,15 @@ try:
   def run(path,effort=100):
    page.locator('#pdf').set_input_files(str(path));page.locator('#effort').select_option(str(effort));page.locator('#run').click();return report()
   for path,effort in [(src,0),(src,100),(large,100),(src,100)]:
-   r=run(path,effort);assert r['ok'],r
+   r=run(path,effort);print(path.name,effort,json.dumps(r),flush=True);assert r['ok'],r
+   assert [s['phase'] for s in r['stages']]==['wasm-loading','source-open','source-inspect','storage-open','compress','flush','output-verify'],r
    with page.expect_download() as event:page.locator('#download').click()
    dest=tmp/'output.pdf';event.value.save_as(dest)
    assert dest.stat().st_size==r['outputBytes']<path.stat().st_size
    r['pagesIndependentlyVerified']=verify(path,dest);rows.append(r)
    page.locator('#stop').click();assert report()['cleanup']=='complete';assert entries()==[]
   for path in (protected,encrypted,bad):
-   r=run(path);assert not r['ok'] and r['cleanup']=='complete',r
+   r=run(path);print(path.name,json.dumps(r),flush=True);assert not r['ok'] and r['cleanup']=='complete',r
    assert page.locator('#download').is_hidden() and entries()==[];rows.append({'fixture':path.name,**r})
   page.locator('#pdf').set_input_files(str(large));page.locator('#run').click();page.locator('#stop').click();r=report();assert not r['ok'] and r['cleanup']=='complete' and entries()==[],r
   rows.append({'fixture':'cancel',**r});browser.close()
