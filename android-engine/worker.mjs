@@ -4,15 +4,40 @@ let PDFDocument, Stream;
 let phase='ready';
 const stage=name=>{phase=name;postMessage({type:'stage',phase:name});};
 const LIMIT=1536*1048576;
-function open(file){
- const reader=new FileReaderSync();let cached=null,start=0;
- const stream=new Stream({fileSize:()=>file.size,close(){cached=null},read(memory,offset,length,position){
-  if(!Number.isSafeInteger(position)||position<0||position>file.size||length<0||length>65536)return -1;
+const SMALL_INPUT=8*1048576, BLOCK=262144, CACHE_BLOCKS=4, SINK_BLOCK=65536;
+function open(file,stats){
+ const reader=new FileReaderSync();
+ let whole=file.size<=SMALL_INPUT?new Uint8Array(reader.readAsArrayBuffer(file)):null;
+ const cache=new Map();
+ stats.transport=whole?'small-buffer':'range-lru';
+ stats.readCalls=whole?1:0;stats.sourceBytes=whole?whole.byteLength:0;stats.cacheHits=0;
+ const stream=new Stream({fileSize:()=>file.size,close(){whole=null;cache.clear()},read(memory,offset,length,position){
+  if(!Number.isSafeInteger(position)||position<0||position>file.size||!Number.isSafeInteger(length)||length<0||length>65536)return -1;
   const n=Math.min(length,file.size-position);if(!n)return 0;
-  if(!cached||position<start||position+n>start+cached.length){start=position;cached=new Uint8Array(reader.readAsArrayBuffer(file.slice(start,Math.min(file.size,start+Math.max(n,262144)))))}
-  memory.set(cached.subarray(position-start,position-start+n),offset);return n;
+  if(whole){stats.cacheHits++;memory.set(whole.subarray(position,position+n),offset);return n}
+  let copied=0;
+  while(copied<n){
+   const pos=position+copied,base=Math.floor(pos/BLOCK)*BLOCK;
+   let bytes=cache.get(base);
+   if(bytes){cache.delete(base);stats.cacheHits++}
+   else{if(cache.size>=CACHE_BLOCKS)cache.delete(cache.keys().next().value);bytes=new Uint8Array(reader.readAsArrayBuffer(file.slice(base,Math.min(file.size,base+BLOCK))));stats.readCalls++;stats.sourceBytes+=bytes.byteLength}
+   cache.set(base,bytes);
+   const take=Math.min(n-copied,bytes.length-(pos-base));if(take<=0)return -1;
+   memory.set(bytes.subarray(pos-base,pos-base+take),offset+copied);copied+=take;
+  }
+  return n;
  }});
  try{return new PDFDocument(stream)}finally{stream.destroy()}
+}
+function bufferedSink(sync,limit){
+ const buffer=new Uint8Array(SINK_BLOCK);let accepted=0,persisted=0,used=0,callbacks=0,writes=0;
+ function flush(){if(!used)return true;const n=sync.write(buffer.subarray(0,used),{at:persisted});writes++;if(n!==used)return false;persisted+=n;used=0;return true}
+ return {write(bytes,offset){
+   callbacks++;if(offset!==accepted||bytes.byteLength>SINK_BLOCK||accepted+bytes.byteLength>limit)return false;
+   let pos=0;
+   while(pos<bytes.length){const take=Math.min(bytes.length-pos,buffer.length-used);buffer.set(bytes.subarray(pos,pos+take),used);used+=take;pos+=take;accepted+=take;if(used===buffer.length&&!flush())return false}
+   return true;
+ },finish(){if(!flush()||persisted!==accepted)throw Error('Short staged output write');return {written:persisted,callbacks,physicalWrites:writes}}};
 }
 function has(obj,key){const child=obj.get(key);try{return !child.isNull()}finally{child.destroy()}}
 function inspect(doc){
@@ -34,17 +59,15 @@ self.onmessage=async({data})=>{
   const t=performance.now();stage('wasm-loading');
   ({PDFDocument,Stream}=await import('./engine/mupdf.js'));
   if(typeof PDFDocument.prototype.saveToSink!=='function')throw Error('Streaming WASM binding missing');
-  stage('source-open');doc=open(file);stage('source-inspect');const pages=inspect(doc);
+  const sourceIO={},verifyIO={};stage('source-open');doc=open(file,sourceIO);stage('source-inspect');const pages=inspect(doc);
   stage('storage-open');
   dir=await navigator.storage.getDirectory();const handle=await dir.getFileHandle(name,{create:true});sync=await handle.createSyncAccessHandle();sync.truncate(0);
-  stage('compress');let written=0;const n=doc.saveToSink(file.size,effort,(bytes,offset)=>{
-   if(offset!==written||bytes.byteLength>65536||written+bytes.byteLength>file.size)return false;
-   const count=sync.write(bytes,{at:offset});if(count!==bytes.byteLength)return false;written+=count;return true;
-  });
-  stage('flush');sync.flush();sync.close();sync=null;doc.destroy();doc=null;
+  stage('compress');const sink=bufferedSink(sync,file.size);
+  const n=doc.saveToSink(file.size,effort,(bytes,offset)=>sink.write(bytes,offset));
+  stage('flush');const outputIO=sink.finish(),written=outputIO.written;sync.flush();sync.close();sync=null;doc.destroy();doc=null;
   const result=await handle.getFile();if(n!==written||result.size!==written||written>=file.size)throw Error('No smaller candidate');
-  stage('output-verify');check=open(result);if(inspect(check)!==pages)throw Error('Page count changed');check.destroy();check=null;
-  postMessage({type:'result',ok:true,name,inputBytes:file.size,outputBytes:written,pages,effort,ms:performance.now()-t,physicalRamMeasured:false,verification:'Reopen and conservative feature/page-count gate only; not full visual verification'});
+  stage('output-verify');check=open(result,verifyIO);if(inspect(check)!==pages)throw Error('Page count changed');check.destroy();check=null;
+  postMessage({type:'result',ok:true,name,inputBytes:file.size,outputBytes:written,pages,effort,sourceIO,outputIO,verifyIO,ms:performance.now()-t,physicalRamMeasured:false,verification:'Reopen and conservative feature/page-count gate only; not full visual verification'});
  }catch(e){try{sync?.close()}catch{}sync=null;try{if(dir&&/^cupe-[a-f0-9-]{36}\.pdf$/.test(name))await dir.removeEntry(name)}catch{}postMessage({type:'result',ok:false,phase,error:String(e?.message??e)});}
  finally{try{check?.destroy()}finally{doc?.destroy()}}
 };
