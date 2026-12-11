@@ -1,3 +1,5 @@
 CUPE Build 7 research lab. Modified MuPDF 1.26.12 (Artifex Software, Inc. and contributors), AGPL-3.0-or-later. The covered lab and engine are distributed under AGPL-3.0-or-later; original CUPE MIT copyright and license notice retained in source/CUPE-MIT-LICENSE. No warranty. Free corresponding source: source/index.html, including exact upstream archive, third-party notices, modifications, bindings, build scripts and hosted UI. No production approval.
 
 Build 7.1: worker/test compatibility update, commit 18e206380ac7e52450ebd12963f10db09365838a; original WASM binaries unchanged. Corresponding worker, test, hosted UI and compatibility workflow are in source/.
+
+Build 7.2 worker and tests: 5cf6450f76942a890fe142054060c5860c91c652; identical native binary. Verified passive viewer preferences, standard Info metadata and local bookmarks; exact corresponding updated source in source/.
