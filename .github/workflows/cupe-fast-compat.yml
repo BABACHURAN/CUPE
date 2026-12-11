@@ -1,0 +1,44 @@
+name: CUPE fast compatibility gate
+on:
+  push:
+    branches: [research/cupe-android-engine]
+    paths: ['android-engine/worker.mjs','android-engine/browser-test.py','.github/workflows/cupe-fast-compat.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: cupe-fast-compat
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: CUPE-android-test-candidate
+          run-id: 48698968836
+          github-token: ${{ github.token }}
+          path: accepted
+      - name: Verify identical native sources and binaries
+        run: |
+          (cd accepted && sha256sum -c reports/engine-sha256.txt)
+          for f in cupe-engine.patch wasm-bridge.patch cupe-stream-output.h build.sh; do cmp "accepted/source/$f" "android-engine/$f"; done
+          cp -a accepted/lab android-engine/lab
+          cp android-engine/{worker.mjs,index.html} android-engine/lab/
+      - name: Browser dependencies
+        run: |
+          pip install playwright==1.51.0 pymupdf==1.26.7
+          python -m playwright install --with-deps chromium
+      - name: Verify updated worker on accepted binary
+        run: python android-engine/browser-test.py android-engine/lab android-engine/reports
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CUPE-fast-compat-report
+          path: android-engine/reports/browser-report.json
+          if-no-files-found: error
