@@ -99,16 +99,58 @@ function outlineSnapshot(doc,root,pages){
   return {count,signature:JSON.stringify([optionalNumber(tree,'Count',true),children])};
  });
 }
+// Bounded passive preferences and standard Info strings. No actions, streams,
+// arbitrary extension keys, or nested dictionaries are admitted by this path.
+function passiveSnapshot(trailer,root,pages){
+ const fail=key=>{throw Error('Unsupported passive feature: '+key)};
+ const bools=new Set(['HideToolbar','HideMenubar','HideWindowUI','FitWindow','CenterWindow','DisplayDocTitle','PickTrayByPDFSize']);
+ const boxes=['MediaBox','CropBox','BleedBox','TrimBox','ArtBox'];
+ const enums={NonFullScreenPageMode:['UseNone','UseOutlines','UseThumbs','UseOC'],Direction:['L2R','R2L'],ViewArea:boxes,ViewClip:boxes,PrintArea:boxes,PrintClip:boxes,PrintScaling:['None','AppDefault'],Duplex:['Simplex','DuplexFlipShortEdge','DuplexFlipLongEdge']};
+ const boundedName=(v,allowed,k)=>{if(!v.isName()||!allowed.includes(v.asName()))fail(k);return v.asName()};
+ const dict=(obj,key,read)=>withObj(obj,key,v=>{
+  if(v.isNull())return null;
+  if(!v.isDictionary()||v.isStream())fail(key);
+  const entries=[];v.forEach((x,k)=>{try{if(entries.length>=32)fail(key);entries.push([k,read(x,k)])}finally{x.destroy()}});
+  return entries.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
+ });
+ const preferences=dict(root,'ViewerPreferences',(v,k)=>{
+  if(bools.has(k)){if(!v.isBoolean())fail('ViewerPreferences/'+k);return v.asBoolean()}
+  if(Object.hasOwn(enums,k))return boundedName(v,enums[k],'ViewerPreferences/'+k);
+  if(k==='NumCopies'){const n=v.asNumber();if(!v.isInteger()||!Number.isSafeInteger(n)||n<1||n>10000)fail('ViewerPreferences/'+k);return n}
+  if(k==='PrintPageRange'){
+   if(!v.isArray()||v.length<2||v.length>2048||v.length%2)fail('ViewerPreferences/'+k);
+   const arr=[];for(let i=0;i<v.length;i++)arr.push(withObj(v,i,x=>{const n=x.asNumber();if(!x.isInteger()||!Number.isSafeInteger(n)||n<1||n>pages)fail('ViewerPreferences/'+k);return n}));
+   for(let i=0;i<arr.length;i+=2)if(arr[i]>arr[i+1]||(i&&arr[i]<=arr[i-1]))fail('ViewerPreferences/'+k);
+   return arr;
+  }
+  if(k==='Enforce'){
+   if(!v.isArray()||v.length>16)fail('ViewerPreferences/'+k);
+   const arr=[];for(let i=0;i<v.length;i++)arr.push(withObj(v,i,x=>boundedName(x,['PrintScaling'],'ViewerPreferences/'+k)));return arr;
+  }
+  fail('ViewerPreferences/'+k);
+ });
+ let bytes=0;
+ const info=dict(trailer,'Info',(v,k)=>{
+  if(k==='Trapped')return boundedName(v,['True','False','Unknown'],'Info/'+k);
+  if(!['Title','Author','Subject','Keywords','Creator','Producer','CreationDate','ModDate'].includes(k)||!v.isString())fail('Info/'+k);
+  const b=v.asByteString();bytes+=b.length;if(b.length>16384||bytes>65536)fail('Info/'+k);return Array.from(b);
+ });
+ const layout=withObj(root,'PageLayout',v=>v.isNull()?null:boundedName(v,['SinglePage','OneColumn','TwoColumnLeft','TwoColumnRight','TwoPageLeft','TwoPageRight'],'PageLayout'));
+ const mode=withObj(root,'PageMode',v=>v.isNull()?null:boundedName(v,['UseNone','UseOutlines','UseThumbs','FullScreen','UseOC','UseAttachments'],'PageMode'));
+ return {signature:JSON.stringify([preferences,info,layout,mode]),viewerPreferences:preferences!==null,documentInfo:info!==null};
+}
 function inspect(doc){
  if(doc.needsPassword()||doc.wasRepaired())throw Error('Encrypted or repaired PDF');
  const pages=doc.countPages();if(pages<1||pages>1000||doc.countObjects()>30000)throw Error('Research admission limit');
- const trailer=doc.getTrailer();let root,outline;
+ const trailer=doc.getTrailer();let root,outline,passive;const blockers=new Set();
  try{if(has(trailer,'Encrypt'))throw Error('Encrypted PDF');root=trailer.get('Root');
- for(const key of ['AcroForm','Perms','Names','Dests','OpenAction','AA','StructTreeRoot','OCProperties','Metadata','AF','Collection','PageLabels','ViewerPreferences','OutputIntents'])if(has(root,key))throw Error('Protected feature: '+key);
- outline=outlineSnapshot(doc,root,pages);
+ for(const key of ['AcroForm','Perms','Names','Dests','OpenAction','AA','StructTreeRoot','OCProperties','Metadata','AF','Collection','PageLabels','OutputIntents'])if(has(root,key))blockers.add('Protected feature: '+key);
+ try{outline=outlineSnapshot(doc,root,pages)}catch(e){blockers.add(String(e.message??e))}
+ try{passive=passiveSnapshot(trailer,root,pages)}catch(e){blockers.add(String(e.message??e))}
  }finally{root?.destroy();trailer.destroy()}
- for(let i=0;i<pages;i++){const page=doc.findPage(i);try{for(const key of ['Annots','AA','AF','Metadata','PieceInfo','VP'])if(has(page,key))throw Error('Protected page feature: '+key)}finally{page.destroy()}}
- return {pages,outline};
+ for(let i=0;i<pages;i++){const page=doc.findPage(i);try{for(const key of ['Annots','AA','AF','Metadata','PieceInfo','VP'])if(has(page,key))blockers.add('Protected page feature: '+key)}finally{page.destroy()}}
+ if(blockers.size)throw Error([...blockers].join('; '));
+ return {pages,outline,passive};
 }
 let started=false;
 self.onmessage=async({data})=>{
@@ -126,8 +168,8 @@ self.onmessage=async({data})=>{
   const n=doc.saveToSink(file.size,effort,(bytes,offset)=>sink.write(bytes,offset));
   stage('flush');const outputIO=sink.finish(),written=outputIO.written;sync.flush();sync.close();sync=null;doc.destroy();doc=null;
   const result=await handle.getFile();if(n!==written||result.size!==written||written>=file.size)throw Error('No smaller candidate');
-  stage('output-verify');check=open(result,verifyIO);const after=inspect(check);if(after.pages!==pages)throw Error('Page count changed');if(after.outline.signature!==before.outline.signature)throw Error('Bookmark integrity check failed');check.destroy();check=null;
-  postMessage({type:'result',ok:true,name,inputBytes:file.size,outputBytes:written,pages,bookmarksVerified:before.outline.count,effort,sourceIO,outputIO,verifyIO,ms:performance.now()-t,physicalRamMeasured:false,verification:'Reopen, page count and supported explicit local bookmark structure/destinations verified; not full visual verification'});
+  stage('output-verify');check=open(result,verifyIO);const after=inspect(check);if(after.pages!==pages)throw Error('Page count changed');if(after.outline.signature!==before.outline.signature)throw Error('Bookmark integrity check failed');if(after.passive.signature!==before.passive.signature)throw Error('Viewer preference or document info integrity check failed');check.destroy();check=null;
+  postMessage({type:'result',ok:true,name,inputBytes:file.size,outputBytes:written,pages,bookmarksVerified:before.outline.count,viewerPreferencesVerified:before.passive.viewerPreferences,documentInfoVerified:before.passive.documentInfo,effort,sourceIO,outputIO,verifyIO,ms:performance.now()-t,physicalRamMeasured:false,verification:'Reopen, page count, supported local bookmarks, passive viewer preferences and standard document info verified; not full visual verification'});
  }catch(e){try{sync?.close()}catch{}sync=null;try{if(dir&&/^cupe-[a-f0-9-]{36}\.pdf$/.test(name))await dir.removeEntry(name)}catch{}postMessage({type:'result',ok:false,phase,error:String(e?.message??e)});}
  finally{try{check?.destroy()}finally{doc?.destroy()}}
 };
