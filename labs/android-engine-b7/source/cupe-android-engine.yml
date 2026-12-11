@@ -1,0 +1,61 @@
+name: CUPE Android engine acceptance
+on:
+  push:
+    branches: [research/cupe-android-engine]
+    paths:
+      - 'android-engine/**'
+      - '.github/workflows/cupe-android-engine.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cupe-android-engine-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch exact source and SDK
+        shell: bash
+        run: |
+          curl -fL --retry 3 https://www.mupdf.com/downloads/archive/mupdf-1.26.12-source.tar.gz -o "$RUNNER_TEMP/upstream.tar.gz"
+          echo "6baf910928f404167ba49be6340195dec340795724722b331f5a2143f5aa0d01  $RUNNER_TEMP/upstream.tar.gz" | sha256sum -c -
+          git clone --depth 1 --branch 4.0.8 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install 4.0.8
+          "$RUNNER_TEMP/emsdk/emsdk" activate 4.0.8
+      - name: Compile modified engine
+        shell: bash
+        run: |
+          export EMSDK="$RUNNER_TEMP/emsdk"
+          bash android-engine/build.sh "$RUNNER_TEMP/upstream.tar.gz"
+      - name: Install independent browser test dependencies
+        run: |
+          pip install playwright==1.51.0 pymupdf==1.26.7
+          python -m playwright install --with-deps chromium
+      - name: Verify actual WASM output in browser
+        run: python android-engine/browser-test.py android-engine/lab android-engine/reports
+      - name: Package gated lab with source
+        shell: bash
+        run: |
+          mkdir -p handoff/source handoff/reports
+          cp -a android-engine/lab handoff/
+          cp android-engine/reports/browser-report.json handoff/reports/
+          cp android-engine/{cupe-engine.patch,wasm-bridge.patch,cupe-stream-output.h,build.sh,browser-test.py,worker.mjs,index.html,README.md} handoff/source/
+          cp .github/workflows/cupe-android-engine.yml handoff/source/
+          cp "$RUNNER_TEMP/upstream.tar.gz" handoff/source/
+          cd handoff
+          sha256sum lab/engine/* > reports/engine-sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CUPE-android-test-candidate
+          path: handoff
+          if-no-files-found: error
+          retention-days: 14

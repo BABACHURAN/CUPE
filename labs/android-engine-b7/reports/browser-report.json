@@ -1,0 +1,408 @@
+{
+  "scope": "desktop Chromium; independent synthetic render/text checks; no Android or physical RAM measurement",
+  "rows": [
+    {
+      "type": "result",
+      "ok": true,
+      "name": "cupe-badb7f7e-0788-4b3c-a8fe-150622d78c22.pdf",
+      "inputBytes": 46228,
+      "outputBytes": 6224,
+      "pages": 12,
+      "effort": 0,
+      "sourceIO": {
+        "transport": "small-buffer",
+        "readCalls": 1,
+        "sourceBytes": 46228,
+        "cacheHits": 16385
+      },
+      "outputIO": {
+        "written": 6224,
+        "callbacks": 609,
+        "physicalWrites": 1
+      },
+      "verifyIO": {
+        "transport": "small-buffer",
+        "readCalls": 1,
+        "sourceBytes": 6224,
+        "cacheHits": 24
+      },
+      "ms": 93.89999999999418,
+      "physicalRamMeasured": false,
+      "verification": "Reopen and conservative feature/page-count gate only; not full visual verification",
+      "stages": [
+        {
+          "phase": "wasm-loading",
+          "ms": 13
+        },
+        {
+          "phase": "source-open",
+          "ms": 73
+        },
+        {
+          "phase": "source-inspect",
+          "ms": 76
+        },
+        {
+          "phase": "storage-open",
+          "ms": 77
+        },
+        {
+          "phase": "compress",
+          "ms": 79
+        },
+        {
+          "phase": "flush",
+          "ms": 102
+        },
+        {
+          "phase": "output-verify",
+          "ms": 105
+        }
+      ],
+      "wallMs": 109,
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/134.0.6998.35 Safari/537.36",
+      "deviceMemoryGiBHint": 8,
+      "pagesIndependentlyVerified": 12
+    },
+    {
+      "type": "result",
+      "ok": true,
+      "name": "cupe-8d9a3c4c-9331-40a9-bf26-a19298360b53.pdf",
+      "inputBytes": 46228,
+      "outputBytes": 6221,
+      "pages": 12,
+      "effort": 100,
+      "sourceIO": {
+        "transport": "small-buffer",
+        "readCalls": 1,
+        "sourceBytes": 46228,
+        "cacheHits": 16385
+      },
+      "outputIO": {
+        "written": 6221,
+        "callbacks": 609,
+        "physicalWrites": 1
+      },
+      "verifyIO": {
+        "transport": "small-buffer",
+        "readCalls": 1,
+        "sourceBytes": 6221,
+        "cacheHits": 24
+      },
+      "ms": 103.90000000002328,
+      "physicalRamMeasured": false,
+      "verification": "Reopen and conservative feature/page-count gate only; not full visual verification",
+      "stages": [
+        {
+          "phase": "wasm-loading",
+          "ms": 10
+        },
+        {
+          "phase": "source-open",
+          "ms": 71
+        },
+        {
+          "phase": "source-inspect",
+          "ms": 77
+        },
+        {
+          "phase": "storage-open",
+          "ms": 78
+        },
+        {
+          "phase": "compress",
+          "ms": 79
+        },
+        {
+          "phase": "flush",
+          "ms": 102
+        },
+        {
+          "phase": "output-verify",
+          "ms": 105
+        }
+      ],
+      "wallMs": 116,
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/134.0.6998.35 Safari/537.36",
+      "deviceMemoryGiBHint": 8,
+      "pagesIndependentlyVerified": 12
+    },
+    {
+      "type": "result",
+      "ok": true,
+      "name": "cupe-aa4f5265-b6db-42a9-92c5-91d1f9d13a42.pdf",
+      "inputBytes": 1969728,
+      "outputBytes": 92021,
+      "pages": 500,
+      "effort": 0,
+      "sourceIO": {
+        "transport": "small-buffer",
+        "readCalls": 1,
+        "sourceBytes": 1969728,
+        "cacheHits": 968889
+      },
+      "outputIO": {
+        "written": 92021,
+        "callbacks": 7459,
+        "physicalWrites": 2
+      },
+      "verifyIO": {
+        "transport": "small-buffer",
+        "readCalls": 1,
+        "sourceBytes": 92021,
+        "cacheHits": 26
+      },
+      "ms": 758.0999999999767,
+      "physicalRamMeasured": false,
+      "verification": "Reopen and conservative feature/page-count gate only; not full visual verification",
+      "stages": [
+        {
+          "phase": "wasm-loading",
+          "ms": 8
+        },
+        {
+          "phase": "source-open",
+          "ms": 69
+        },
+        {
+          "phase": "source-inspect",
+          "ms": 74
+        },
+        {
+          "phase": "storage-open",
+          "ms": 88
+        },
+        {
+          "phase": "compress",
+          "ms": 89
+        },
+        {
+          "phase": "flush",
+          "ms": 756
+        },
+        {
+          "phase": "output-verify",
+          "ms": 757
+        }
+      ],
+      "wallMs": 768,
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/134.0.6998.35 Safari/537.36",
+      "deviceMemoryGiBHint": 8,
+      "pagesIndependentlyVerified": 500
+    },
+    {
+      "type": "result",
+      "ok": true,
+      "name": "cupe-0b940590-a467-4aae-892c-ec9f36400248.pdf",
+      "inputBytes": 1969728,
+      "outputBytes": 92027,
+      "pages": 500,
+      "effort": 100,
+      "sourceIO": {
+        "transport": "small-buffer",
+        "readCalls": 1,
+        "sourceBytes": 1969728,
+        "cacheHits": 968889
+      },
+      "outputIO": {
+        "written": 92027,
+        "callbacks": 7459,
+        "physicalWrites": 2
+      },
+      "verifyIO": {
+        "transport": "small-buffer",
+        "readCalls": 1,
+        "sourceBytes": 92027,
+        "cacheHits": 26
+      },
+      "ms": 781.4000000000233,
+      "physicalRamMeasured": false,
+      "verification": "Reopen and conservative feature/page-count gate only; not full visual verification",
+      "stages": [
+        {
+          "phase": "wasm-loading",
+          "ms": 8
+        },
+        {
+          "phase": "source-open",
+          "ms": 70
+        },
+        {
+          "phase": "source-inspect",
+          "ms": 77
+        },
+        {
+          "phase": "storage-open",
+          "ms": 96
+        },
+        {
+          "phase": "compress",
+          "ms": 98
+        },
+        {
+          "phase": "flush",
+          "ms": 778
+        },
+        {
+          "phase": "output-verify",
+          "ms": 783
+        }
+      ],
+      "wallMs": 791,
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/134.0.6998.35 Safari/537.36",
+      "deviceMemoryGiBHint": 8,
+      "pagesIndependentlyVerified": 500
+    },
+    {
+      "type": "result",
+      "ok": true,
+      "name": "cupe-f0c8c6fc-2631-4d85-b608-bc93c87b8649.pdf",
+      "inputBytes": 46228,
+      "outputBytes": 6221,
+      "pages": 12,
+      "effort": 100,
+      "sourceIO": {
+        "transport": "small-buffer",
+        "readCalls": 1,
+        "sourceBytes": 46228,
+        "cacheHits": 16385
+      },
+      "outputIO": {
+        "written": 6221,
+        "callbacks": 609,
+        "physicalWrites": 1
+      },
+      "verifyIO": {
+        "transport": "small-buffer",
+        "readCalls": 1,
+        "sourceBytes": 6221,
+        "cacheHits": 24
+      },
+      "ms": 89.79999999998836,
+      "physicalRamMeasured": false,
+      "verification": "Reopen and conservative feature/page-count gate only; not full visual verification",
+      "stages": [
+        {
+          "phase": "wasm-loading",
+          "ms": 9
+        },
+        {
+          "phase": "source-open",
+          "ms": 68
+        },
+        {
+          "phase": "source-inspect",
+          "ms": 71
+        },
+        {
+          "phase": "storage-open",
+          "ms": 73
+        },
+        {
+          "phase": "compress",
+          "ms": 74
+        },
+        {
+          "phase": "flush",
+          "ms": 95
+        },
+        {
+          "phase": "output-verify",
+          "ms": 97
+        }
+      ],
+      "wallMs": 101,
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/134.0.6998.35 Safari/537.36",
+      "deviceMemoryGiBHint": 8,
+      "pagesIndependentlyVerified": 12
+    },
+    {
+      "fixture": "protected.pdf",
+      "ok": false,
+      "error": "source-inspect: Protected page feature: Annots",
+      "phase": "source-inspect",
+      "stages": [
+        {
+          "phase": "wasm-loading",
+          "ms": 9
+        },
+        {
+          "phase": "source-open",
+          "ms": 71
+        },
+        {
+          "phase": "source-inspect",
+          "ms": 74
+        }
+      ],
+      "cleanup": "complete",
+      "wallMs": 76,
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/134.0.6998.35 Safari/537.36",
+      "deviceMemoryGiBHint": 8,
+      "physicalRamMeasured": false
+    },
+    {
+      "fixture": "encrypted.pdf",
+      "ok": false,
+      "error": "source-inspect: Encrypted or repaired PDF",
+      "phase": "source-inspect",
+      "stages": [
+        {
+          "phase": "wasm-loading",
+          "ms": 9
+        },
+        {
+          "phase": "source-open",
+          "ms": 70
+        },
+        {
+          "phase": "source-inspect",
+          "ms": 82
+        }
+      ],
+      "cleanup": "complete",
+      "wallMs": 90,
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/134.0.6998.35 Safari/537.36",
+      "deviceMemoryGiBHint": 8,
+      "physicalRamMeasured": false
+    },
+    {
+      "fixture": "bad.pdf",
+      "ok": false,
+      "error": "source-open: TRYLATER",
+      "phase": "source-open",
+      "stages": [
+        {
+          "phase": "wasm-loading",
+          "ms": 8
+        },
+        {
+          "phase": "source-open",
+          "ms": 69
+        }
+      ],
+      "cleanup": "complete",
+      "wallMs": 72,
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/134.0.6998.35 Safari/537.36",
+      "deviceMemoryGiBHint": 8,
+      "physicalRamMeasured": false
+    },
+    {
+      "fixture": "cancel",
+      "ok": false,
+      "error": "Cancelled / discarded",
+      "phase": "wasm-loading",
+      "stages": [
+        {
+          "phase": "wasm-loading",
+          "ms": 8
+        }
+      ],
+      "cleanup": "complete",
+      "wallMs": 41,
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/134.0.6998.35 Safari/537.36",
+      "deviceMemoryGiBHint": 8,
+      "physicalRamMeasured": false
+    }
+  ]
+}

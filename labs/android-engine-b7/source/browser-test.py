@@ -1,0 +1,64 @@
+"""Chromium acceptance gate; independent render check using PyMuPDF.
+Only synthetic fixtures; no upload. Desktop browser is not Android."""
+import hashlib,json,pathlib,sys,time,zlib,threading,http.server,functools,tempfile
+import fitz
+from playwright.sync_api import sync_playwright
+lab=pathlib.Path(sys.argv[1]).resolve()
+out=pathlib.Path(sys.argv[2]).resolve();out.mkdir(parents=True,exist_ok=True)
+def fixture(path,n):
+ d=fitz.open()
+ # Repeated simple image streams and repetitive vector operations. Save uncompressed.
+ for i in range(n):
+  p=d.new_page(width=160,height=200)
+  p.insert_text((10,20),f'CUPE fixture page {i+1}')
+  for j in range(30):p.draw_rect(fitz.Rect(10,30+j*3,145,32+j*3),color=(.2,.3,.4))
+ d.save(path,garbage=0,deflate=False);d.close()
+def verify(src,dst):
+ with fitz.open(src) as a,fitz.open(dst) as b:
+  assert not b.is_repaired and len(a)==len(b)
+  for p,q in zip(a,b):
+   assert p.rect==q.rect and p.rotation==q.rotation and p.get_text()==q.get_text()
+   assert hashlib.sha256(p.get_pixmap().samples).digest()==hashlib.sha256(q.get_pixmap().samples).digest()
+  return len(a)
+class Handler(http.server.SimpleHTTPRequestHandler):
+ def log_message(self,*args):pass
+server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Handler,directory=str(lab)))
+threading.Thread(target=server.serve_forever,daemon=True).start()
+url=f'http://127.0.0.1:{server.server_port}/'
+rows=[]
+try:
+ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
+  tmp=pathlib.Path(tmp);src=tmp/'normal.pdf';large=tmp/'500.pdf';fixture(src,12);fixture(large,500)
+  protected=tmp/'protected.pdf';encrypted=tmp/'encrypted.pdf';bad=tmp/'bad.pdf';bad.write_bytes(b'%PDF-1.4\ntruncated')
+  with fitz.open(src) as d:
+   d[0].add_text_annot((20,30),'annotation');d.save(protected)
+  with fitz.open(src) as d:d.save(encrypted,encryption=fitz.PDF_ENCRYPT_AES_256,owner_pw='owner',user_pw='user')
+  browser=pw.chromium.launch();ctx=browser.new_context(accept_downloads=True)
+  # No external network requests allowed from the lab.
+  ctx.route('**/*',lambda route:route.continue_() if route.request.url.startswith(url) else route.abort())
+  page=ctx.new_page();page.on('pageerror',lambda e:print('PAGEERROR',str(e),flush=True));page.on('requestfailed',lambda r:print('REQUESTFAILED',r.url,r.failure,flush=True));page.on('console',lambda m:print('BROWSER',m.type,m.text[:300],flush=True) if m.type in ('error','warning') else None);page.goto(url)
+  def entries():return page.evaluate('''async()=>{let a=[];for await(const k of (await navigator.storage.getDirectory()).keys())a.push(k);return a.filter(x=>x.startsWith("cupe-"))}''')
+  def report():
+   page.wait_for_function("document.querySelector('#run').disabled === false && document.querySelector('#export').disabled === false",timeout=200000)
+   return json.loads(page.locator('#status').inner_text())
+  def run(path,effort=100):
+   page.locator('#pdf').set_input_files(str(path));page.locator('#effort').select_option(str(effort));page.locator('#run').click();return report()
+  for path,effort in [(src,0),(src,100),(large,0),(large,100),(src,100)]:
+   r=run(path,effort);print(path.name,effort,json.dumps(r),flush=True);assert r['ok'],r
+   assert [s['phase'] for s in r['stages']]==['wasm-loading','source-open','source-inspect','storage-open','compress','flush','output-verify'],r
+   with page.expect_download() as event:page.locator('#download').click()
+   dest=tmp/'output.pdf';event.value.save_as(dest)
+   assert dest.stat().st_size==r['outputBytes']<path.stat().st_size
+   assert r['outputIO']['written']==r['outputBytes'] and r['outputIO']['physicalWrites'] <= (r['outputBytes']+65535)//65536,r
+   assert r['sourceIO']['transport']=='small-buffer' and r['sourceIO']['readCalls']==1,r
+   r['pagesIndependentlyVerified']=verify(path,dest);rows.append(r)
+   page.locator('#stop').click();assert report()['cleanup']=='complete';assert entries()==[]
+  for path in (protected,encrypted,bad):
+   r=run(path);print(path.name,json.dumps(r),flush=True);assert not r['ok'] and r['cleanup']=='complete',r
+   assert page.locator('#download').is_hidden() and entries()==[];rows.append({'fixture':path.name,**r})
+  page.locator('#pdf').set_input_files(str(large));page.locator('#run').click();page.locator('#stop').click();r=report();assert not r['ok'] and r['cleanup']=='complete' and entries()==[],r
+  rows.append({'fixture':'cancel',**r});browser.close()
+finally:
+ server.shutdown()
+(out/'browser-report.json').write_text(json.dumps({'scope':'desktop Chromium; independent synthetic render/text checks; no Android or physical RAM measurement','rows':rows},indent=2))
+print('PASS',len(rows),'cases')
