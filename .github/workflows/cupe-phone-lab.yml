@@ -1,0 +1,93 @@
+name: CUPE phone lab staging
+on:
+  push:
+    branches: [research/cupe-android-engine]
+    paths: ['.github/workflows/cupe-phone-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: cupe-phone-lab
+  cancel-in-progress: false
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Retrieve exact accepted Build 7
+        uses: actions/download-artifact@v4
+        with:
+          name: CUPE-android-test-candidate
+          run-id: 48698968836
+          github-token: ${{ github.token }}
+          path: handoff
+      - name: Verify accepted binary and source archive
+        shell: bash
+        run: |
+          cd handoff
+          sha256sum -c reports/engine-sha256.txt
+          echo '6baf910928f404167ba49be6340195dec340795724722b331f5a2143f5aa0d01  source/upstream.tar.gz' | sha256sum -c -
+          python - <<'PY'
+          import json
+          r=json.load(open('reports/browser-report.json'))
+          assert len(r['rows'])==9
+          assert sum(x.get('pagesIndependentlyVerified',0) for x in r['rows'])==1036
+          assert sum(x.get('ok') is True for x in r['rows'])==5
+          assert all(x.get('cleanup')=='complete' for x in r['rows'] if not x.get('ok'))
+          PY
+      - name: Stage phone-only HTTPS lab and corresponding source
+        shell: bash
+        run: |
+          mkdir -p site
+          cp -a handoff/lab/. site/
+          cp -a handoff/source handoff/reports site/
+          cp LICENSE site/source/CUPE-MIT-LICENSE
+          cp .github/workflows/cupe-phone-lab.yml site/source/
+          touch site/.nojekyll
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('site/index.html')
+          s=p.read_text()
+          a='<p><a href="LICENSE">Open-source license</a>'
+          assert a in s
+          s=s.replace(a,'<p><strong>Build 7 — research candidate, not a production release.</strong> <a href="phone-test.html">Phone test instructions</a> <a href="source/">Download corresponding source (free)</a> <a href="reports/browser-report.json">Automated acceptance report</a></p>'+a,1)
+          p.write_text(s)
+          # Keep the exact served UI source with the source distribution.
+          Path('site/source/hosted-index.html').write_text(s)
+          PY
+          cat > site/source/index.html <<'EOF'
+          <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CUPE corresponding source</title><body><h1>CUPE research build — corresponding source</h1><p>Based on MuPDF 1.26.12, copyright Artifex Software, Inc. and contributors. Modified engine distributed under AGPL-3.0-or-later. Upstream and third-party license notices are in the original source archive. CUPE original MIT notice is retained. No warranty. Build 7, source commit 06c605856f6bdaca2e5022e78522602967d04985.</p><p><a href="../LICENSE">AGPL license</a> | <a href="../NOTICE.txt">Notices</a> | <a href="CUPE-MIT-LICENSE">CUPE MIT notice</a></p><ul><li><a href="upstream.tar.gz">Exact upstream source archive</a></li><li><a href="cupe-engine.patch">PDF engine changes</a></li><li><a href="wasm-bridge.patch">WASM bindings changes</a></li><li><a href="cupe-stream-output.h">Streaming sink header</a></li><li><a href="build.sh">Build script</a></li><li><a href="worker.mjs">Worker source</a></li><li><a href="index.html">Original test interface source</a></li><li><a href="hosted-index.html" download>Hosted interface source</a></li><li><a href="browser-test.py">Acceptance tests</a></li><li><a href="cupe-android-engine.yml">Build workflow</a></li><li><a href="cupe-phone-lab.yml">Hosting workflow</a></li><li><a href="README.md">Build notes</a></li></ul><p><a href="../">Return to lab</a></p></body></html>
+          EOF
+          cat > site/phone-test.html <<'EOF'
+          <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CUPE phone test</title><style>body{font:16px system-ui;max-width:660px;margin:24px auto;padding:0 16px;line-height:1.5}</style><body><h1>CUPE phone acceptance lab</h1><p>Test with Chrome on your Android phone. Use non-sensitive copies and retain the original. PDFs are processed locally. The lab needs initial network access to load assets; offline reload has not been validated.</p><ol><li>Start with a simple 1–5 MB PDF. Run standard mode; save the candidate and export the JSON report.</li><li>Repeat maximum effort on the same file. Compare size, render, text and opening in your normal PDF reader.</li><li>Try 10–25 MB, then 50 MB and 100 MB copies if earlier tests work. Stop if the browser stalls, reloads, or the phone overheats.</li><li>Run a medium PDF twice and try cancellation. Record any cleanup error, browser reload or unexpected quality difference.</li><li>Repeat on the 4 GB and 6 GB devices, sharing JSON reports and input type, page count and phone model. Physical RAM is not measured by this lab; the browser hint is not actual usage.</li></ol><p>Lossless research mode only. Unsupported protected/complex PDFs may be rejected. 500 synthetic pages passed desktop CI, but real large PDFs and the large-file read cache are not yet validated. A 512 MiB WASM heap cap is not a total memory guarantee.</p><p><a href="./">Open compression lab</a></p></body></html>
+          EOF
+          sha256sum site/engine/* > site/reports/hosted-engine-sha256.txt
+          test -s site/engine/mupdf-wasm.wasm
+          test -s site/source/upstream.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CUPE-phone-HTTPS-site
+          path: site
+          if-no-files-found: error
+          retention-days: 14
+      - name: Prepare Pages artifact only after owner approval
+        if: vars.CUPE_PHONE_LAB_PAGES_APPROVED == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    if: vars.CUPE_PHONE_LAB_PAGES_APPROVED == 'true' && github.ref == 'refs/heads/research/cupe-android-engine'
+    needs: stage
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy approved research lab
+        id: deployment
+        uses: actions/deploy-pages@v4
