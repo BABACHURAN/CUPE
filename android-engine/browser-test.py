@@ -43,12 +43,14 @@ try:
    return json.loads(page.locator('#status').inner_text())
   def run(path,effort=100):
    page.locator('#pdf').set_input_files(str(path));page.locator('#effort').select_option(str(effort));page.locator('#run').click();return report()
-  for path,effort in [(src,0),(src,100),(large,100),(src,100)]:
+  for path,effort in [(src,0),(src,100),(large,0),(large,100),(src,100)]:
    r=run(path,effort);print(path.name,effort,json.dumps(r),flush=True);assert r['ok'],r
    assert [s['phase'] for s in r['stages']]==['wasm-loading','source-open','source-inspect','storage-open','compress','flush','output-verify'],r
    with page.expect_download() as event:page.locator('#download').click()
    dest=tmp/'output.pdf';event.value.save_as(dest)
    assert dest.stat().st_size==r['outputBytes']<path.stat().st_size
+   assert r['outputIO']['written']==r['outputBytes'] and r['outputIO']['physicalWrites'] <= (r['outputBytes']+65535)//65536,r
+   assert r['sourceIO']['transport']=='small-buffer' and r['sourceIO']['readCalls']==1,r
    r['pagesIndependentlyVerified']=verify(path,dest);rows.append(r)
    page.locator('#stop').click();assert report()['cleanup']=='complete';assert entries()==[]
   for path in (protected,encrypted,bad):
