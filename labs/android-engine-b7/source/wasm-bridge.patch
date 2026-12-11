@@ -1,0 +1,54 @@
+--- a/platform/wasm/lib/mupdf.c
++++ b/platform/wasm/lib/mupdf.c
+@@ -34,6 +34,7 @@
+ #include "mupdf/ucdn.h"
+ #include <string.h>
+ #include <math.h>
++#include "cupe-stream-output.h"
+ 
+ static fz_context *ctx;
+ 
+@@ -1548,6 +1549,23 @@
+ 		fz_drop_output(ctx, output);
+ 	})
+ 	return buffer;
++}
++
++/* CUPE: stream the full rewrite to a synchronous worker-owned sink. */
++static int cupe_js_sink(void *opaque, const unsigned char *data, size_t len, int64_t offset)
++{
++    (void)opaque;
++    return EM_ASM_INT({
++        try { return globalThis.$cupe_sink_write($0, $1, $2) === true ? 1 : 0; }
++        catch (_) { return 0; }
++    }, (int)data, (int)len, (int)offset);
++}
++EXPORT
++int wasm_cupe_write_sink(pdf_document *doc, int limit, int effort)
++{
++    cupe_sink sink = { cupe_js_sink, NULL, 0, limit };
++    TRY({ cupe_write_pdf(ctx, doc, &sink, effort); })
++    return (int)sink.pos;
+ }
+ 
+ EXPORT
+--- a/platform/wasm/lib/mupdf.ts
++++ b/platform/wasm/lib/mupdf.ts
+@@ -2603,6 +2603,17 @@
+ 			root_names_efs_names.push(this.newString(key))
+ 			root_names_efs_names.push(efs[key])
+ 		}
++	}
++
++	// CUPE: borrowed heap views are valid only inside the synchronous callback.
++	saveToSink(limit: number, effort: number, write: (bytes: Uint8Array, offset: number) => boolean) {
++		if (!Number.isSafeInteger(limit) || limit < 5 || limit > 1610612736 || (effort !== 0 && effort !== 100))
++			throw new RangeError("invalid output policy")
++		const g = globalThis as typeof globalThis & { $cupe_sink_write?: (addr: number, size: number, offset: number) => boolean }
++		if (g.$cupe_sink_write) throw new Error("sink already active")
++		g.$cupe_sink_write = (addr, size, offset) => write(libmupdf.HEAPU8.subarray(addr, addr + size), offset)
++		try { return libmupdf._wasm_cupe_write_sink(this.pointer, limit, effort) }
++		finally { delete g.$cupe_sink_write }
+ 	}
+ 
+ 	saveToBuffer(options: string | Record<string,any> = "") {
