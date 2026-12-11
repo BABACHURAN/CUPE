@@ -16,6 +16,9 @@ def fixture(path,n):
 def verify(src,dst):
  with fitz.open(src) as a,fitz.open(dst) as b:
   assert not b.is_repaired and len(a)==len(b)
+  def toc_semantics(d):
+   return [[level,title,page,{k:str(v) for k,v in info.items() if k!='xref'}] for level,title,page,info in d.get_toc(simple=False)]
+  assert toc_semantics(a)==toc_semantics(b), (toc_semantics(a),toc_semantics(b))
   for p,q in zip(a,b):
    assert p.rect==q.rect and p.rotation==q.rotation and p.get_text()==q.get_text()
    assert hashlib.sha256(p.get_pixmap().samples).digest()==hashlib.sha256(q.get_pixmap().samples).digest()
@@ -29,6 +32,17 @@ rows=[]
 try:
  with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   tmp=pathlib.Path(tmp);src=tmp/'normal.pdf';large=tmp/'500.pdf';fixture(src,12);fixture(large,500)
+  bookmarked=tmp/'bookmarked.pdf';external=tmp/'external-bookmark.pdf';named=tmp/'named-bookmark.pdf';
+  with fitz.open(src) as d:
+   d.set_toc([[1,'Chapter 1',1],[2,'Section A',2],[2,'Section B',3],[1,'Chapter 2',12]],collapse=1)
+   x=d.get_outline_xrefs()[1];d.xref_set_key(x,'C','[0.2 0.4 0.6]');d.xref_set_key(x,'F','3')
+   assert d.get_toc(simple=False)[1][3]['bold'] and d.get_toc(simple=False)[1][3]['italic']
+   d.save(bookmarked,deflate=False)
+  with fitz.open(bookmarked) as d:
+   d.set_toc_item(0,kind=fitz.LINK_URI,uri='https://example.com/',title='External action')
+   d.save(external)
+  with fitz.open(bookmarked) as d:
+   x=d.get_outline_xrefs()[0];d.xref_set_key(x,'A','null');d.xref_set_key(x,'Dest','/UnsupportedNamedDestination');d.save(named)
   protected=tmp/'protected.pdf';encrypted=tmp/'encrypted.pdf';bad=tmp/'bad.pdf';bad.write_bytes(b'%PDF-1.4\ntruncated')
   with fitz.open(src) as d:
    d[0].add_text_annot((20,30),'annotation');d.save(protected)
@@ -43,7 +57,7 @@ try:
    return json.loads(page.locator('#status').inner_text())
   def run(path,effort=100):
    page.locator('#pdf').set_input_files(str(path));page.locator('#effort').select_option(str(effort));page.locator('#run').click();return report()
-  for path,effort in [(src,0),(src,100),(large,0),(large,100),(src,100)]:
+  for path,effort in [(src,0),(src,100),(large,0),(large,100),(bookmarked,0),(bookmarked,100),(src,100)]:
    r=run(path,effort);print(path.name,effort,json.dumps(r),flush=True);assert r['ok'],r
    assert [s['phase'] for s in r['stages']]==['wasm-loading','source-open','source-inspect','storage-open','compress','flush','output-verify'],r
    with page.expect_download() as event:page.locator('#download').click()
@@ -51,10 +65,11 @@ try:
    assert dest.stat().st_size==r['outputBytes']<path.stat().st_size
    assert r['outputIO']['written']==r['outputBytes'] and r['outputIO']['physicalWrites'] <= (r['outputBytes']+65535)//65536,r
    assert r['sourceIO']['transport']=='small-buffer' and r['sourceIO']['readCalls']==1,r
-   r['pagesIndependentlyVerified']=verify(path,dest);rows.append(r)
+   r['pagesIndependentlyVerified']=verify(path,dest);assert r['bookmarksVerified']==(4 if path==bookmarked else 0),r;rows.append({'fixture':path.name,**r})
    page.locator('#stop').click();assert report()['cleanup']=='complete';assert entries()==[]
-  for path in (protected,encrypted,bad):
+  for path in (protected,encrypted,bad,external,named):
    r=run(path);print(path.name,json.dumps(r),flush=True);assert not r['ok'] and r['cleanup']=='complete',r
+   if path in (external,named):assert 'Outlines' in r['error'],r
    assert page.locator('#download').is_hidden() and entries()==[];rows.append({'fixture':path.name,**r})
   page.locator('#pdf').set_input_files(str(large));page.locator('#run').click();page.locator('#stop').click();r=report();assert not r['ok'] and r['cleanup']=='complete' and entries()==[],r
   rows.append({'fixture':'cancel',**r});browser.close()
