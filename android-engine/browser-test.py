@@ -35,7 +35,8 @@ try:
   bookmarked=tmp/'bookmarked.pdf';external=tmp/'external-bookmark.pdf';named=tmp/'named-bookmark.pdf';
   with fitz.open(src) as d:
    d.set_toc([[1,'Chapter 1',1],[2,'Section A',2],[2,'Section B',3],[1,'Chapter 2',12]],collapse=1)
-   d.set_toc_item(1,color=(0.2,0.4,0.6),bold=True,italic=True)
+   x=d.get_outline_xrefs()[1];d.xref_set_key(x,'C','[0.2 0.4 0.6]');d.xref_set_key(x,'F','3')
+   assert d.get_toc(simple=False)[1][3]['bold'] and d.get_toc(simple=False)[1][3]['italic']
    d.save(bookmarked,deflate=False)
   with fitz.open(bookmarked) as d:
    d.set_toc_item(0,kind=fitz.LINK_URI,uri='https://example.com/',title='External action')
