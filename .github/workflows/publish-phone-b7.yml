@@ -1,0 +1,68 @@
+name: CUPE Build 7 publication candidate
+on:
+  push:
+    branches: [research/cupe-android-engine]
+    paths: ['.github/workflows/publish-phone-b7.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: cupe-publish-phone-b7
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: CUPE-phone-HTTPS-site
+          run-id: 48700177646
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/phone-site
+      - name: Validate and prepare isolated lab
+        shell: bash
+        run: |
+          export SITE="$RUNNER_TEMP/phone-site"
+          (cd "$SITE" && sha256sum -c reports/engine-sha256.txt 2>/dev/null) || (cd "$SITE" && sha256sum -c reports/hosted-engine-sha256.txt)
+          echo "6baf910928f404167ba49be6340195dec340795724722b331f5a2143f5aa0d01  $SITE/source/upstream.tar.gz" | sha256sum -c -
+          test ! -e labs/android-engine-b7
+          mkdir -p labs/android-engine-b7
+          cp -a "$SITE/." labs/android-engine-b7/
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('labs/android-engine-b7')
+          r=json.loads((p/'reports/browser-report.json').read_text())
+          assert len(r['rows'])==9
+          assert sum(x.get('pagesIndependentlyVerified',0) for x in r['rows'])==1036
+          assert sum(x.get('ok') is True for x in r['rows'])==5
+          assert all(x.get('cleanup')=='complete' for x in r['rows'] if not x.get('ok'))
+          for f in p.rglob('*'):
+              if f.is_file(): assert f.stat().st_size < 95*1024*1024, f
+          source=p/'source/index.html'
+          s=source.read_text().replace('<li><a href="index.html">Original test interface source</a></li>','')
+          source.write_text(s)
+          notice=p/'NOTICE.txt'
+          notice.write_text('CUPE Build 7 research lab. Modified MuPDF 1.26.12 (Artifex Software, Inc. and contributors), AGPL-3.0-or-later. The covered lab and engine are distributed under AGPL-3.0-or-later; original CUPE MIT copyright and license notice retained in source/CUPE-MIT-LICENSE. No warranty. Free corresponding source: source/index.html, including exact upstream archive, third-party notices, modifications, bindings, build scripts and hosted UI. No production approval.\n')
+          (p/'source/README-PUBLICATION.txt').write_text('Research-only distribution of accepted Build 7, commit 06c605856f6bdaca2e5022e78522602967d04985. Engine binaries are unchanged. Build 7 workflow and scripts are included in this directory. Hosted UI source is hosted-index.html; it adds source and testing links. Original CUPE MIT notice retained; this combined lab is distributed under AGPL-3.0-or-later. No restrictions on recipients exercising license rights.\n')
+          assert (p/'source/hosted-index.html').read_bytes()==(p/'index.html').read_bytes()
+          assert (p/'LICENSE').stat().st_size > 1000
+          assert (p/'engine/mupdf-wasm.wasm').stat().st_size > 1000
+          PY
+          (cd labs/android-engine-b7 && sha256sum -c reports/hosted-engine-sha256.txt 2>/dev/null) || (cd labs/android-engine-b7 && sha256sum -c reports/engine-sha256.txt)
+      - name: Push candidate branch only
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c publish/android-engine-b7
+          git add -f -- labs/android-engine-b7
+          git diff --cached --name-only | python -c "import sys; a=sys.stdin.read().splitlines(); assert a and all(x.startswith('labs/android-engine-b7/') for x in a)"
+          git commit -m 'Publish isolated CUPE Build 7 phone research lab'
+          git push origin HEAD:refs/heads/publish/android-engine-b7
