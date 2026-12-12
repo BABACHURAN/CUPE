@@ -18,6 +18,14 @@
       "nav": "All labs"
     },
     {
+      "path": "labs/android-engine-b7/index.html",
+      "title": "PDF Compression Lab",
+      "group": "current",
+      "version": "Build 7.2 · Android research",
+      "description": "Lossless PDF compression with tested local bookmarks and passive document preferences. Real-device compression validation pending.",
+      "nav": ""
+    },
+    {
       "path": "labs/combined/index.html",
       "title": "Combined Lab",
       "group": "current",
