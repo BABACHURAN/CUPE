@@ -3,13 +3,13 @@
 </style></head><body class="cupe-lab"><main>
 <div class="cupe-tag">CUPE Scanner · Live boundary prototype</div>
 <h1>Live document boundary</h1>
-<p>Camera kholo, page ko frame me rakho. Boundary milegi to mint line dikhegi. Corners stable rahe to auto-capture ho jayega. Sab kuch device pe, koi upload nahi. Experimental hai — manual confirmation ab bhi zaroori hai.</p>
+<p>Open the camera and frame the page. A mint line shows the detected boundary; when corners stay stable it captures automatically. Everything runs on-device, nothing is uploaded. Experimental — manual confirmation is still required.</p>
 <div class="wrap"><video id="cam" autoplay playsinline muted></video><canvas id="overlay"></canvas></div>
-<p id="state" role="status" aria-live="polite">Camera band hai.</p>
-<div class="row"><button id="start" class="primary">Camera kholo</button><button id="capture" disabled>Photo lo</button><button id="stop" disabled>Band karo</button></div>
-<label><input type="checkbox" id="auto" checked> Corners stable ho to auto-capture</label>
-<p><a id="download" hidden download="cupe-scan.jpg">Captured photo download karo</a></p>
-<p><a href="./">Scanner lab pe wapas</a></p>
+<p id="state" role="status" aria-live="polite">Camera is off.</p>
+<div class="row"><button id="start" class="primary">Open camera</button><button id="capture" disabled>Take photo</button><button id="stop" disabled>Stop</button></div>
+<label><input type="checkbox" id="auto" checked> Auto-capture when corners are stable</label>
+<p><a id="download" hidden download="cupe-scan.jpg">Download captured photo</a></p>
+<p><a href="./">Back to the scanner lab</a></p>
 </main><script type="module">
 import {detectLines} from './smart-crop.js';
 const $=id=>document.getElementById(id);
@@ -42,9 +42,9 @@ function tick(){
    draw(res.corners,work.width,work.height);
    const moved=last?Math.max(...res.corners.map((p,i)=>Math.hypot(p[0]-last[i][0],p[1]-last[i][1]))):999;
    stable=moved<16?stable+1:0;last=res.corners;
-   setState('Boundary mili · stable '+stable+'/3 · detection '+ms+' ms'+(stable>=3?' · capture ho raha hai…':''),true);
+   setState('Boundary found · stable '+stable+'/3 · detection '+ms+' ms'+(stable>=3?' · capturing…':''),true);
    if($('auto').checked&&stable>=3)capture();
-  }else{draw(null);stable=0;last=null;setState('Boundary dhoondh raha hu… page ko dark background pe, frame ke andar rakho. ('+ms+' ms)')}
+  }else{draw(null);stable=0;last=null;setState('Looking for the boundary… place the page on a dark background, fully in frame. ('+ms+' ms)')}
  }catch(e){setState('Detection error: '+e.message)}
  busy=false;
 }
@@ -52,7 +52,7 @@ function capture(){
  const v=$('cam');if(!stream)return;
  const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
  c.getContext('2d').drawImage(v,0,0);
- c.toBlob(b=>{const a=$('download');a.href=URL.createObjectURL(b);a.hidden=false;a.textContent='Captured photo download karo ('+Math.round(b.size/1024)+' KB)';setState('Photo capture ho gaya. Download karke scanner lab me crop check karo.',true)},'image/jpeg',0.92);
+ c.toBlob(b=>{const a=$('download');a.href=URL.createObjectURL(b);a.hidden=false;a.textContent='Download captured photo ('+Math.round(b.size/1024)+' KB)';setState('Photo captured. Download it and check the crop in the scanner lab.',true)},'image/jpeg',0.92);
  stable=0;
 }
 $('capture').onclick=capture;
@@ -60,13 +60,13 @@ $('start').onclick=async()=>{
  try{
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1440}},audio:false});
   $('cam').srcObject=stream;$('start').disabled=true;$('capture').disabled=false;$('stop').disabled=false;
-  setState('Camera chal raha hai…');
+  setState('Camera running…');
   timer=setInterval(tick,250);
- }catch(e){setState('Camera nahi khula: '+e.message+' — permission check karo.')}
+ }catch(e){setState('Camera failed to open: '+e.message+' — check permission.')}
 };
 $('stop').onclick=()=>{
  clearInterval(timer);stream?.getTracks().forEach(t=>t.stop());stream=null;
  $('cam').srcObject=null;draw(null);$('start').disabled=false;$('capture').disabled=true;$('stop').disabled=true;
- setState('Camera band hai.');
+ setState('Camera is off.');
 };
 </script></body></html>
