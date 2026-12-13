@@ -1,0 +1,72 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Live Boundary Prototype | CUPE Scanner</title><link rel="stylesheet" href="../../../../../labs/shared/lab.css"><style>
+.wrap{position:relative;max-width:560px;margin:0 auto}video{width:100%;display:block;border-radius:12px;background:#000}canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.row button{flex:1 1 140px}#state{font-weight:700}.ok{color:var(--accent)}
+</style></head><body class="cupe-lab"><main>
+<div class="cupe-tag">CUPE Scanner · Live boundary prototype</div>
+<h1>Live document boundary</h1>
+<p>Camera kholo, page ko frame me rakho. Boundary milegi to mint line dikhegi. Corners stable rahe to auto-capture ho jayega. Sab kuch device pe, koi upload nahi. Experimental hai — manual confirmation ab bhi zaroori hai.</p>
+<div class="wrap"><video id="cam" autoplay playsinline muted></video><canvas id="overlay"></canvas></div>
+<p id="state" role="status" aria-live="polite">Camera band hai.</p>
+<div class="row"><button id="start" class="primary">Camera kholo</button><button id="capture" disabled>Photo lo</button><button id="stop" disabled>Band karo</button></div>
+<label><input type="checkbox" id="auto" checked> Corners stable ho to auto-capture</label>
+<p><a id="download" hidden download="cupe-scan.jpg">Captured photo download karo</a></p>
+<p><a href="./">Scanner lab pe wapas</a></p>
+</main><script type="module">
+import {detectLines} from './smart-crop.js';
+const $=id=>document.getElementById(id);
+let stream=null,timer=null,stable=0,last=null,busy=false;
+const work=document.createElement('canvas');
+function setState(t,ok=false){$('state').textContent=t;$('state').className=ok?'ok':''}
+function draw(corners,vw,vh){
+ const c=$('overlay'),r=$('cam').getBoundingClientRect();
+ c.width=r.width*devicePixelRatio;c.height=r.height*devicePixelRatio;
+ const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);
+ if(!corners)return;
+ x.strokeStyle='#9edfc5';x.lineWidth=3*devicePixelRatio;x.beginPath();
+ corners.forEach(([px,py],i)=>{const X=px/vw*c.width,Y=py/vh*c.height;i?x.lineTo(X,Y):x.moveTo(X,Y)});
+ x.closePath();x.stroke();
+ x.fillStyle='#9edfc5';
+ for(const [px,py] of corners){x.beginPath();x.arc(px/vw*c.width,py/vh*c.height,6*devicePixelRatio,0,7);x.fill()}
+}
+function tick(){
+ const v=$('cam');if(!stream||busy||v.readyState<2)return;busy=true;
+ try{
+  const scale=Math.min(1,400/Math.max(v.videoWidth,v.videoHeight));
+  work.width=Math.round(v.videoWidth*scale);work.height=Math.round(v.videoHeight*scale);
+  const ctx=work.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(v,0,0,work.width,work.height);
+  const img=ctx.getImageData(0,0,work.width,work.height);
+  const t0=performance.now();
+  const res=detectLines(img.data,work.width,work.height,{mode:'auto',maxSide:400});
+  const ms=Math.round(performance.now()-t0);
+  if(res.status==='candidate'){
+   draw(res.corners,work.width,work.height);
+   const moved=last?Math.max(...res.corners.map((p,i)=>Math.hypot(p[0]-last[i][0],p[1]-last[i][1]))):999;
+   stable=moved<8?stable+1:0;last=res.corners;
+   setState('Boundary mili · stable '+stable+'/4 · detection '+ms+' ms',true);
+   if($('auto').checked&&stable>=4)capture();
+  }else{draw(null);stable=0;last=null;setState('Boundary dhoondh raha hu… page ko dark background pe, frame ke andar rakho. ('+ms+' ms)')}
+ }catch(e){setState('Detection error: '+e.message)}
+ busy=false;
+}
+function capture(){
+ const v=$('cam');if(!stream)return;
+ const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
+ c.getContext('2d').drawImage(v,0,0);
+ c.toBlob(b=>{const a=$('download');a.href=URL.createObjectURL(b);a.hidden=false;setState('Photo capture ho gaya. Download karke scanner lab me crop check karo.',true)},'image/jpeg',0.92);
+ stable=0;
+}
+$('capture').onclick=capture;
+$('start').onclick=async()=>{
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1440}},audio:false});
+  $('cam').srcObject=stream;$('start').disabled=true;$('capture').disabled=false;$('stop').disabled=false;
+  setState('Camera chal raha hai…');
+  timer=setInterval(tick,250);
+ }catch(e){setState('Camera nahi khula: '+e.message+' — permission check karo.')}
+};
+$('stop').onclick=()=>{
+ clearInterval(timer);stream?.getTracks().forEach(t=>t.stop());stream=null;
+ $('cam').srcObject=null;draw(null);$('start').disabled=false;$('capture').disabled=true;$('stop').disabled=true;
+ setState('Camera band hai.');
+};
+</script></body></html>
