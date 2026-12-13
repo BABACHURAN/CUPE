@@ -21,9 +21,10 @@
       "path": "labs/android-engine-b7/index.html",
       "title": "PDF Compression Lab",
       "group": "current",
-      "version": "Build 7.2 · Android research",
-      "description": "Lossless PDF compression with tested local bookmarks and passive document preferences. Real-device compression validation pending.",
-      "nav": ""
+      "version": "Build 7.3 \u00b7 measured on POCO M5",
+      "description": "Balanced 79% smaller, Extreme 92% smaller, lossless modes included. 12.82 MB scan \u2192 1.00 MB, text readable.",
+      "nav": "",
+      "phase": 1
     },
     {
       "path": "labs/combined/index.html",
@@ -31,31 +32,35 @@
       "group": "current",
       "version": "Research hub",
       "description": "Current engines and benchmark progress.",
-      "nav": "Combined"
+      "nav": "Combined",
+      "phase": 3
     },
     {
       "path": "labs/combined/src/core/experimental/scanner/index.html",
       "title": "Document Scanner",
       "group": "current",
-      "version": "R15 / R16 · R17",
-      "description": "Camera, smart crop and five filters.",
-      "nav": "Scanner"
+      "version": "R15 / R16 \u00b7 R17",
+      "description": "Camera, smart crop, five filters, JPG/PNG download.",
+      "nav": "Scanner",
+      "phase": 2
     },
     {
       "path": "labs/combined/muse-v5107/labs/pdf/index.html",
-      "title": "PDF Compressor",
+      "title": "PDF Compressor (research)",
       "group": "current",
       "version": "Muse V5.10.7 + C18",
-      "description": "Compare browser baseline and OPFS retention.",
-      "nav": "PDF"
+      "description": "Compare the browser baseline and OPFS retention.",
+      "nav": "PDF",
+      "phase": 1
     },
     {
       "path": "labs/combined/api/index.html",
       "title": "Core API",
       "group": "current",
-      "version": "C18",
-      "description": "Seven browser tests, Memory and OPFS.",
-      "nav": "Core API"
+      "version": "C18 \u00b7 tested",
+      "description": "Memory budget, worker pool, temp store and candidate vault, with browser tests.",
+      "nav": "Core API",
+      "phase": 3
     },
     {
       "path": "labs/benchmark-center/index.html",
@@ -63,15 +68,17 @@
       "group": "current",
       "version": "History & comparison",
       "description": "Import, compare and export local benchmark evidence.",
-      "nav": "Benchmarks"
+      "nav": "Benchmarks",
+      "phase": 4
     },
     {
       "path": "labs/combined/muse-v5107/labs/performance/index.html",
       "title": "C19 Performance Lab",
       "group": "current",
-      "version": "C19.1 / C19.2 · experimental",
-      "description": "Profile real processing stages and compare reduced-pass routes.",
-      "nav": ""
+      "version": "C19 \u00b7 experimental",
+      "description": "Profile processing stages and compare reduced-pass routes.",
+      "nav": "",
+      "phase": 4
     },
     {
       "path": "labs/alpha6-v59-r2/benchmarks/real-pdf-v59-general/index.html",
@@ -79,7 +86,8 @@
       "group": "current",
       "version": "Reference baseline",
       "description": "Matched PDF comparisons.",
-      "nav": ""
+      "nav": "",
+      "phase": 4
     },
     {
       "path": "labs/competitive-v1/index.html",
@@ -87,23 +95,26 @@
       "group": "current",
       "version": "Research",
       "description": "Record same-source CUPE, Toolbox and Adobe results.",
-      "nav": ""
+      "nav": "",
+      "phase": 4
     },
     {
       "path": "labs/combined/c19-9-1-preview/labs/performance/index.html",
       "title": "C19.9.1 PDF Preview",
       "group": "current",
-      "version": "Experimental · Android validation",
+      "version": "Experimental \u00b7 Android validation",
       "description": "Binary QPDF transport, bounded image batches, adaptive hashing and persistent workers. Compare original C19 routes. Keep source PDFs.",
-      "nav": ""
+      "nav": "",
+      "phase": 4
     },
     {
       "path": "labs/combined/c19-9-1-preview/labs/performance-v992/index.html",
-      "title": "C19.9.2 · Time-budgeted PDF",
+      "title": "C19.9.2 \u00b7 Time-budgeted PDF",
       "group": "current",
       "version": "Experimental",
       "description": "Fast skip for fax streams, limited image work, early stop and adaptive source transport. Android measurements pending.",
-      "nav": ""
+      "nav": "",
+      "phase": 4
     },
     {
       "path": "playground/index.html",
@@ -123,7 +134,7 @@
     },
     {
       "path": "scan-lab/index.html",
-      "title": "Scan Lab · Alpha 4",
+      "title": "Scan Lab \u00b7 Alpha 4",
       "group": "archive",
       "version": "Archived research",
       "description": "Preserved benchmark build.",
@@ -320,6 +331,14 @@
       "version": "",
       "description": "",
       "nav": ""
+    },
+    {
+      "path": "labs/combined/src/core/experimental/scanner/live.html",
+      "title": "Live Boundary",
+      "version": "Prototype \u00b7 live",
+      "description": "Live page boundary in the camera, auto-capture when stable.",
+      "group": "current",
+      "phase": 2
     }
   ],
   "external": [
