@@ -209,7 +209,7 @@ self.onmessage=async({data})=>{
   ({PDFDocument,Stream}=await import('./engine/mupdf.js'));
   if(typeof PDFDocument.prototype.saveToSink!=='function')throw Error('Streaming WASM binding missing');
   stage('source-open');doc=open(file,sourceIO);stage('source-inspect');const before=inspect(doc),pages=before.pages;
-  if(effort===50||effort===25||effort===75){stage('recompress-images');if(effort===75){const target=2*1048576;const pick=file.size*0.21<=target?[72,1754,'balanced']:file.size*0.08<=target?[55,1240,'extreme']:[45,1000,'extreme-plus'];imageStats=recompressImages(doc,pick[0],pick[1]);imageStats.targetBytes=target;imageStats.targetPick=pick[2];}else imageStats=effort===50?recompressImages(doc,72,1754):recompressImages(doc,55,1240);}
+  if(effort===50||effort===25||effort===75){stage('recompress-images');if(effort===75){const target=2*1048576;const pick=file.size*0.21<=target?[72,1754,'balanced']:file.size*0.08<=target?[55,1240,'extreme']:[45,1000,'extreme-plus'];imageStats=recompressImages(doc,pick[0],pick[1]);imageStats.targetBytes=target;imageStats.targetPick=pick[2];imageStats.targetFeasible=file.size*0.04<=target;}else imageStats=effort===50?recompressImages(doc,72,1754):recompressImages(doc,55,1240);}
   stage('storage-open');
   dir=await navigator.storage.getDirectory();const handle=await dir.getFileHandle(name,{create:true});sync=await handle.createSyncAccessHandle();sync.truncate(0);
   stage('compress');const sink=bufferedSink(sync,file.size);
