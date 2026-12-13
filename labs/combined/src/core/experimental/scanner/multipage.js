@@ -10,7 +10,9 @@ function refresh(){
 $('addPage').onclick=async()=>{
  const href=$('saveJpg').hidden?$('save').href:$('saveJpg').href;
  if(!href){$('pageCount').textContent='Scan a page first.';return}
- const blob=await (await fetch(href)).blob();
+ let blob=await (await fetch(href)).blob();
+ const q=Number($('pdfQuality').value);
+ if(q<1){const bmp0=await createImageBitmap(blob);const cv=document.createElement('canvas');cv.width=bmp0.width;cv.height=bmp0.height;cv.getContext('2d').drawImage(bmp0,0,0);bmp0.close();blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',q));}
  const bmp=await createImageBitmap(blob);
  pages.push({blob,width:bmp.width,height:bmp.height});
  bmp.close();refresh();
