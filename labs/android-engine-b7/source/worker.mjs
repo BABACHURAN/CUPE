@@ -1,4 +1,5 @@
-// CUPE research worker. Lossless rewrite only; no full semantic guarantee.
+// CUPE research worker. Standard/Maximum are lossless; Balanced (effort 50)
+// re-encodes eligible images as JPEG quality 72 and is lossy by design.
 // Install the message handler before any asynchronous WASM initialization.
 let PDFDocument, Stream;
 let phase='ready';
@@ -155,25 +156,60 @@ function inspect(doc){
  if(blockers.size)throw Error([...blockers].join('; '));
  return {pages,outline,passive};
 }
+
+// Balanced mode: re-encode eligible image XObjects as JPEG. Lossy, explicit
+// user choice only; an image is replaced only when the new stream is at
+// least 5% smaller. Masks, SMask, non-8bpc and non-RGB/Gray images are
+// left untouched.
+function recompressImages(doc){
+ const stats={imagesSeen:0,imagesRecompressed:0,imageBytesBefore:0,imageBytesAfter:0,jpegQuality:72};
+ const total=doc.countObjects();
+ for(let i=1;i<total;i++){
+  const ref=doc.newIndirect(i);let o=null;
+  try{
+   o=ref.resolve();if(!o.isDictionary())continue;
+   const sub=o.get('Subtype');const isImage=!sub.isNull()&&sub.isName()&&sub.asName()==='Image';sub.destroy();
+   if(!isImage)continue;
+   stats.imagesSeen++;
+   const cs=o.get('ColorSpace');const csName=!cs.isNull()&&cs.isName()?cs.asName():null;cs.destroy();
+   const bpc=o.get('BitsPerComponent');const bpcVal=bpc.isNull()?8:bpc.asNumber();bpc.destroy();
+   const w=o.get('Width'),h=o.get('Height'),len=o.get('Length');
+   const width=w.isNull()?0:w.asNumber(),height=h.isNull()?0:h.asNumber(),cur=len.isNull()?0:len.asNumber();
+   w.destroy();h.destroy();len.destroy();
+   if(!['DeviceRGB','DeviceGray'].includes(csName)||bpcVal!==8)continue;
+   if(has(o,'SMask')||has(o,'Mask'))continue;
+   const im=o.get('ImageMask');const isMask=!im.isNull()&&im.isBoolean()&&im.asBoolean();im.destroy();
+   if(isMask||width<1||height<1||width*height>40000000||cur<20480)continue;
+   const img=doc.loadImage(ref);let pix=null;
+   try{pix=img.toPixmap();const jpg=pix.asJPEG(72);
+    if(jpg.length<cur*0.95){o.put('Filter','DCTDecode');o.delete('DecodeParms');ref.writeRawStream(jpg);
+     stats.imagesRecompressed++;stats.imageBytesBefore+=cur;stats.imageBytesAfter+=jpg.length;}
+   }finally{pix?.destroy();img.destroy();}
+  }catch{/* one bad image must not fail the document; it stays untouched */}
+  finally{o?.destroy();ref.destroy();}
+ }
+ return stats;
+}
 let started=false;
 self.onmessage=async({data})=>{
  if(started)return;started=true;
- let doc,check,sync,dir,t=0,outputIO=null,written=null;const sourceIO={},verifyIO={};const {file,name,effort}=data;
+ let doc,check,sync,dir,t=0,outputIO=null,written=null,imageStats=null;const sourceIO={},verifyIO={};const {file,name,effort}=data;
  try{
-  if(!(file instanceof File)||file.size<5||file.size>LIMIT||!/^cupe-[a-f0-9-]{36}\.pdf$/.test(name)||![0,100].includes(effort))throw Error('Invalid research job');
+  if(!(file instanceof File)||file.size<5||file.size>LIMIT||!/^cupe-[a-f0-9-]{36}\.pdf$/.test(name)||![0,50,100].includes(effort))throw Error('Invalid research job');
   t=performance.now();jobT0=t;marks.length=0;stage('wasm-loading');
   ({PDFDocument,Stream}=await import('./engine/mupdf.js'));
   if(typeof PDFDocument.prototype.saveToSink!=='function')throw Error('Streaming WASM binding missing');
   stage('source-open');doc=open(file,sourceIO);stage('source-inspect');const before=inspect(doc),pages=before.pages;
+  if(effort===50){stage('recompress-images');imageStats=recompressImages(doc);}
   stage('storage-open');
   dir=await navigator.storage.getDirectory();const handle=await dir.getFileHandle(name,{create:true});sync=await handle.createSyncAccessHandle();sync.truncate(0);
   stage('compress');const sink=bufferedSink(sync,file.size);
-  const n=doc.saveToSink(file.size,effort,(bytes,offset)=>sink.write(bytes,offset));
+  const n=doc.saveToSink(file.size,effort===50?0:effort,(bytes,offset)=>sink.write(bytes,offset));
   stage('flush');outputIO=sink.finish();written=outputIO.written;sync.flush();sync.close();sync=null;doc.destroy();doc=null;
   const result=await handle.getFile();if(n!==written||result.size!==written||written>=file.size)throw Error('No smaller candidate');
   stage('output-verify');check=open(result,verifyIO);const after=inspect(check);if(after.pages!==pages)throw Error('Page count changed');if(after.outline.signature!==before.outline.signature)throw Error('Bookmark integrity check failed');if(after.passive.signature!==before.passive.signature)throw Error('Viewer preference or document info integrity check failed');check.destroy();check=null;
-  const end=performance.now();postMessage({type:'result',ok:true,name,inputBytes:file.size,outputBytes:written,pages,bookmarksVerified:before.outline.count,viewerPreferencesVerified:before.passive.viewerPreferences,documentInfoVerified:before.passive.documentInfo,effort,sourceIO,outputIO,verifyIO,...phaseReport(end),ms:end-t,physicalRamMeasured:false,verification:'Reopen, page count, supported local bookmarks, passive viewer preferences and standard document info verified; not full visual verification'});
- }catch(e){try{sync?.close()}catch{}sync=null;try{if(dir&&/^cupe-[a-f0-9-]{36}\.pdf$/.test(name))await dir.removeEntry(name)}catch{}postMessage({type:'result',ok:false,phase,error:String(e?.message??e),effort,inputBytes:file?.size??null,outputBytes:written,sourceIO,outputIO,verifyIO,...(t?phaseReport(performance.now()):{}),ms:t?performance.now()-t:null,physicalRamMeasured:false});}
+  const end=performance.now();postMessage({type:'result',ok:true,name,inputBytes:file.size,outputBytes:written,pages,bookmarksVerified:before.outline.count,viewerPreferencesVerified:before.passive.viewerPreferences,documentInfoVerified:before.passive.documentInfo,effort,mode:effort===50?'balanced-lossy':effort===100?'maximum-lossless':'standard-lossless',imageStats,sourceIO,outputIO,verifyIO,...phaseReport(end),ms:end-t,physicalRamMeasured:false,verification:'Reopen, page count, supported local bookmarks, passive viewer preferences and standard document info verified; not full visual verification'});
+ }catch(e){try{sync?.close()}catch{}sync=null;try{if(dir&&/^cupe-[a-f0-9-]{36}\.pdf$/.test(name))await dir.removeEntry(name)}catch{}postMessage({type:'result',ok:false,phase,error:String(e?.message??e),effort,imageStats,inputBytes:file?.size??null,outputBytes:written,sourceIO,outputIO,verifyIO,...(t?phaseReport(performance.now()):{}),ms:t?performance.now()-t:null,physicalRamMeasured:false});}
  finally{try{check?.destroy()}finally{doc?.destroy()}}
 };
 
