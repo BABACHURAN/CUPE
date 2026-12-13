@@ -61,9 +61,9 @@ $('liveStop').onclick=()=>{stop();setState('Camera is off.')};
 $('liveStart').onclick=async()=>{
  try{
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1440}},audio:false});
-  $('liveWrap').hidden=false;$('liveCam').srcObject=stream;
+  $('liveWrap').hidden=false;const v=$('liveCam');v.srcObject=stream;await v.play().catch(()=>{});await new Promise(r=>{if(v.readyState>=2)r();else v.onloadedmetadata=()=>r()});
   $('liveStart').disabled=true;$('liveCapture').disabled=false;$('liveStop').disabled=false;
-  setState('Camera running… bring the page into frame.');
+  setState('Camera running ('+v.videoWidth+'x'+v.videoHeight+')… bring the page into frame.');
   timer=setInterval(tick,250);
  }catch(e){setState('Camera failed to open: '+e.message+' — check permission.')}
 };
