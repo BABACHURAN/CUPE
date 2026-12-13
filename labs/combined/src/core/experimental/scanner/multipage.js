@@ -17,7 +17,7 @@ function refresh(){
   del.onclick=()=>{pages.splice(i,1);refresh()};
   row.append(img,label,up,del);list.append(row);
  });
- $('downloadPdf').disabled=!pages.length;
+ $('downloadPdf').disabled=!pages.length;$('sharePdf').disabled=!pages.length;
  $('clearPages').disabled=!pages.length;
 }
 $('addPage').onclick=async()=>{
@@ -60,8 +60,16 @@ $('downloadPdf').onclick=async()=>{
  push('xref\n0 '+total+'\n0000000000 65535 f \n');
  for(let id=1;id<total;id++)push(String(offsets[id]).padStart(10,'0')+' 00000 n \n');
  push('trailer\n<< /Size '+total+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF');
- const url=URL.createObjectURL(new Blob(chunks,{type:'application/pdf'}));
+ const pdfBlob=new Blob(chunks,{type:'application/pdf'});window.__cupeLastPdf=pdfBlob;const url=URL.createObjectURL(pdfBlob);
  const a=document.createElement('a');a.href=url;a.download='cupe-scan.pdf';a.click();
  setTimeout(()=>URL.revokeObjectURL(url),2000);
 };
 refresh();
+
+$('sharePdf').onclick=async()=>{
+ if(!pages.length)return;
+ if(!window.__cupeLastPdf)$('downloadPdf').click();
+ const file=new File([window.__cupeLastPdf],'cupe-scan.pdf',{type:'application/pdf'});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'CUPE scan'})}catch{}}
+ else $('pageCount').textContent='Sharing is not supported in this browser. Use Download PDF.';
+};
