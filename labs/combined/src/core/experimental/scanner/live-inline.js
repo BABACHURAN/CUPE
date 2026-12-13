@@ -25,7 +25,7 @@ function capture(){
   const dt=new DataTransfer();dt.items.add(f);
   const input=$('file');input.files=dt.files;
   input.dispatchEvent(new Event('change'));
-  setState('Capture ho gaya — neeche crop check karke scan karo.',true);
+  setState('Captured — check the crop below and scan.',true);
   stop();
  },'image/jpeg',0.92);
 }
@@ -44,9 +44,9 @@ function tick(){
    draw(res.corners,work.width,work.height);
    const moved=last?Math.max(...res.corners.map((p,i)=>Math.hypot(p[0]-last[i][0],p[1]-last[i][1]))):0;
    seen=moved<48?seen+1:1;last=res.corners;
-   setState('Boundary mili · '+seen+'/3 · detection '+ms+' ms'+(seen>=3?' · capture ho raha hai…':' · phone stable rakho'),true);
+   setState('Boundary found · '+seen+'/3 · detection '+ms+' ms'+(seen>=3?' · capturing…':' · hold the phone steady'),true);
    if($('liveAuto').checked&&seen>=3)capture();
-  }else{draw(null);seen=0;last=null;setState('Boundary dhoondh raha hu… page dark background pe, frame ke andar rakho. ('+ms+' ms)')}
+  }else{draw(null);seen=0;last=null;setState('Looking for the boundary… place the page on a dark background, fully in frame. ('+ms+' ms)')}
  }catch(e){setState('Detection error: '+e.message)}
  busy=false;
 }
@@ -57,13 +57,13 @@ function stop(){
  $('liveWrap').hidden=true;
 }
 $('liveCapture').onclick=capture;
-$('liveStop').onclick=()=>{stop();setState('Camera band hai.')};
+$('liveStop').onclick=()=>{stop();setState('Camera is off.')};
 $('liveStart').onclick=async()=>{
  try{
   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1440}},audio:false});
   $('liveWrap').hidden=false;$('liveCam').srcObject=stream;
   $('liveStart').disabled=true;$('liveCapture').disabled=false;$('liveStop').disabled=false;
-  setState('Camera chal raha hai… page frame me lao.');
+  setState('Camera running… bring the page into frame.');
   timer=setInterval(tick,250);
- }catch(e){setState('Camera nahi khula: '+e.message+' — permission check karo.')}
+ }catch(e){setState('Camera failed to open: '+e.message+' — check permission.')}
 };
