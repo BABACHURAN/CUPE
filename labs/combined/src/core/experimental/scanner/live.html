@@ -41,9 +41,9 @@ function tick(){
   if(res.status==='candidate'){
    draw(res.corners,work.width,work.height);
    const moved=last?Math.max(...res.corners.map((p,i)=>Math.hypot(p[0]-last[i][0],p[1]-last[i][1]))):999;
-   stable=moved<8?stable+1:0;last=res.corners;
-   setState('Boundary mili · stable '+stable+'/4 · detection '+ms+' ms',true);
-   if($('auto').checked&&stable>=4)capture();
+   stable=moved<16?stable+1:0;last=res.corners;
+   setState('Boundary mili · stable '+stable+'/3 · detection '+ms+' ms'+(stable>=3?' · capture ho raha hai…':''),true);
+   if($('auto').checked&&stable>=3)capture();
   }else{draw(null);stable=0;last=null;setState('Boundary dhoondh raha hu… page ko dark background pe, frame ke andar rakho. ('+ms+' ms)')}
  }catch(e){setState('Detection error: '+e.message)}
  busy=false;
@@ -52,7 +52,7 @@ function capture(){
  const v=$('cam');if(!stream)return;
  const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
  c.getContext('2d').drawImage(v,0,0);
- c.toBlob(b=>{const a=$('download');a.href=URL.createObjectURL(b);a.hidden=false;setState('Photo capture ho gaya. Download karke scanner lab me crop check karo.',true)},'image/jpeg',0.92);
+ c.toBlob(b=>{const a=$('download');a.href=URL.createObjectURL(b);a.hidden=false;a.textContent='Captured photo download karo ('+Math.round(b.size/1024)+' KB)';setState('Photo capture ho gaya. Download karke scanner lab me crop check karo.',true)},'image/jpeg',0.92);
  stable=0;
 }
 $('capture').onclick=capture;
