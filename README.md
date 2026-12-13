@@ -1,28 +1,25 @@
-**[Open CUPE Research Labs](https://babachuran.github.io/CUPE/labs/)** · [Alpha 6 Phone Compression Lab](https://babachuran.github.io/CUPE/labs/alpha6-v1/benchmarks/phone-compression/)
+**[Open CUPE Research Labs](https://babachuran.github.io/CUPE/labs/)** · [PDF Compression Lab (Build 7.3)](https://babachuran.github.io/CUPE/labs/android-engine-b7/) · [Document Scanner Lab](https://babachuran.github.io/CUPE/labs/combined/src/core/experimental/scanner/)
 
 Versioned research labs are separate from the stable engine and production Toolbox.
 
-## Latest compression research — 8 December 2026
+## Latest lab work — 13 December 2026
 
-**Latest published research snapshot: V5.9 R2 (Alpha 6 research series).** This is not a stable engine release.
+**Build 7.3 PDF Compression Lab** (MuPDF WASM worker, OPFS staged output, reopen verification):
 
-| Lab | Purpose | Status |
-|---|---|---|
-| [V5.9 R2 — General PDF](https://babachuran.github.io/CUPE/labs/alpha6-v59-r2/benchmarks/real-pdf-v59-general/) | General PDF and monochrome compression research | CI validated |
-| [V5.9 R2 — Large PDF](https://babachuran.github.io/CUPE/labs/alpha6-v59-r2/benchmarks/real-pdf-v59/) | Canonical scan PDFs, codec selection, deduplication and OPFS batching | CI validated |
-| [V5.4 — General PDF](https://babachuran.github.io/CUPE/labs/alpha6-v59-r1/benchmarks/real-pdf-v54/) | Batch embedded-image extraction | CI validated |
-| [V5.2 — Embedded images](https://babachuran.github.io/CUPE/labs/alpha6-real-v52/benchmarks/real-pdf-v52/) | Embedded-image and exact-palette research | CI validated |
+| Mode | Behaviour | POCO M5 result, 12,820,458 B 8-page scan |
+|---|---|---:|
+| Standard / Maximum | Lossless structural rewrite | 12,817,919 B (0.02% smaller) |
+| Balanced | JPEG quality 72, long side capped at 1754 px | 2,653,414 B (79.3% smaller, text readable) |
+| Extreme | JPEG quality 55, long side capped at 1240 px | 1,001,691 B (92.2% smaller, text readable) |
 
-**Evidence:** [V5.2 CI](https://github.com/BABACHURAN/CUPE/actions/runs/48024156065) · [V5.4 CI](https://github.com/BABACHURAN/CUPE/actions/runs/48043585756) · [V5.6–V5.9 tournament](https://github.com/BABACHURAN/CUPE/actions/runs/48057493625) (8/8 jobs passed) · [R2 general monochrome validation](https://github.com/BABACHURAN/CUPE/actions/runs/48059118741) (passed).
+Balanced/Extreme are lossy by explicit user choice; an image stream is replaced only when at least 5% smaller, and masks/SMask/non-8bpc images are untouched. Phase timing and I/O counters in every JSON report identified FileReaderSync reads as the bottleneck (readMs 11.4 s of 13.2 s); 1 MiB range-LRU blocks, 8-block cache and a 16 MiB whole-buffer path followed. Physical RAM is not measured; `navigator.deviceMemory` is a hint, not RAM.
 
-V5.2 reported SSIM 0.9999914 and PSNR 60.1357 dB on its tested derived fixtures. V5.9 R2 independently validated controlled monochrome fixtures at 100 and 150 DPI in two renderers. Large synthetic stress tests passed; the 1100 MiB cap applies only to strict canonical scan syntax, not arbitrary PDFs. Physical Android validation and fresh same-file competitive benchmarks remain pending. No market-leadership claim.
+**Scanner R17:** illumination normalisation before smart-crop gradient voting plus rejection diagnostics; R15/R16 parity proven byte-identical on synthetic fixtures. **Core experimental:** first automated tests for budget/scheduler, buffer pool, temp store, candidate vault and worker pool; twin-file (.js/.mjs, hosted/source) sync guard. No stable release, no market-leadership claim, no Toolbox production integration.
 
-**V6.0:** unified compression integration remains under validation; no stable release or production Toolbox integration.
 
-**Device target:** Android devices with 4 GB RAM or more; memory efficiency remains a core design goal.
+## Compression research snapshots — 8 December 2026
 
-Lab links correspond to published repository paths; live deployment availability is not independently verified here. Update this section and the research lab index with each new lab publication, keeping historical snapshots and evidence intact.
-
+**V5.9 R2 (Alpha 6 research series)** remains the latest published research snapshot; it is not a stable engine release. Labs: [V5.9 R2 General PDF](https://babachuran.github.io/CUPE/labs/alpha6-v59-r2/benchmarks/real-pdf-v59-general/) · [V5.9 R2 Large PDF](https://babachuran.github.io/CUPE/labs/alpha6-v59-r2/benchmarks/real-pdf-v59/) · [V5.4 General PDF](https://babachuran.github.io/CUPE/labs/alpha6-v59-r1/benchmarks/real-pdf-v54/) · [V5.2 Embedded Images](https://babachuran.github.io/CUPE/labs/alpha6-real-v52/benchmarks/real-pdf-v52/). Evidence: [V5.2 CI](https://github.com/BABACHURAN/CUPE/actions/runs/48024156065) · [V5.4 CI](https://github.com/BABACHURAN/CUPE/actions/runs/48043585756) · [V5.6–V5.9 tournament](https://github.com/BABACHURAN/CUPE/actions/runs/48057493625) · [R2 validation](https://github.com/BABACHURAN/CUPE/actions/runs/48059118741). V6.0 unified integration remains under validation; no stable release. Device target: Android 4 GB RAM or more.
 
 <p align="center">
   <img src="docs/assets/cupe-banner.svg" alt="CUPE™ — Chirag's Unified Processing Engine" width="900">
@@ -89,7 +86,7 @@ All six real-photo paired comparisons passed exact decoded binary pixel checks. 
 
 ## Current scope and next milestone
 
-Current scope: shared runtime, image preparation, binary scanning, PNG encoding and experimental packed binary PDF embedding. Next priority: audit benchmark ZIP redistribution notices, validate broader target devices and design a safe integration fallback. General PDF compression is being evaluated in separate research labs; production integration remains future work.
+Current scope: shared runtime, image preparation, binary scanning, PNG encoding, experimental packed binary PDF embedding, and Build 7 PDF compression lab (lossless Standard/Maximum, lossy Balanced/Extreme). Next priority: lab UI redesign, broader device and large-file validation, audit benchmark ZIP redistribution notices, and design a safe integration fallback. Production Toolbox integration remains future work and requires approval.
 
 ## Architecture & workflow
 
