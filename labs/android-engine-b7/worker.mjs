@@ -7,7 +7,7 @@ let jobT0=0;const marks=[];
 const stage=name=>{phase=name;const now=performance.now();marks.push([name,now]);postMessage({type:'stage',phase:name,atMs:jobT0?Math.round(now-jobT0):0});};
 function phaseReport(end){const phasesMs={},phaseMarksMs={};for(let i=0;i<marks.length;i++){const [name,at]=marks[i];phaseMarksMs[name]=Math.round(at-jobT0);const next=i+1<marks.length?marks[i+1][1]:end;phasesMs[name]=Math.round(next-at);}return {phasesMs,phaseMarksMs};}
 const LIMIT=1536*1048576;
-const SMALL_INPUT=8*1048576, BLOCK=1048576, CACHE_BLOCKS=4, SINK_BLOCK=65536;
+const SMALL_INPUT=8*1048576, BLOCK=1048576, CACHE_BLOCKS=8, SINK_BLOCK=65536;
 function open(file,stats){
  const reader=new FileReaderSync();
  let whole=file.size<=SMALL_INPUT?new Uint8Array(reader.readAsArrayBuffer(file)):null;
