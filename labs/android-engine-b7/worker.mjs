@@ -161,8 +161,8 @@ function inspect(doc){
 // user choice only; an image is replaced only when the new stream is at
 // least 5% smaller. Masks, SMask, non-8bpc and non-RGB/Gray images are
 // left untouched.
-function recompressImages(doc){
- const stats={imagesSeen:0,imagesRecompressed:0,imagesDownscaled:0,imageBytesBefore:0,imageBytesAfter:0,jpegQuality:72,maxDimension:1754};
+function recompressImages(doc,quality=72,maxDim=1754){
+ const stats={imagesSeen:0,imagesRecompressed:0,imagesDownscaled:0,imageBytesBefore:0,imageBytesAfter:0,jpegQuality:quality,maxDimension:maxDim};
  const total=doc.countObjects();
  for(let i=1;i<total;i++){
   const ref=doc.newIndirect(i);let o=null;
@@ -185,10 +185,10 @@ function recompressImages(doc){
     // Cap the long side at 1754 px (A4 at 150 dpi): scanned pages are often
     // 250+ dpi, and pixels beyond print/screen need dominate file size.
     let outPix=pix,nw=width,nh=height;
-    if(Math.max(width,height)>1754){const scale=1754/Math.max(width,height);
+    if(Math.max(width,height)>maxDim){const scale=maxDim/Math.max(width,height);
      nw=Math.max(1,Math.round(width*scale));nh=Math.max(1,Math.round(height*scale));
      small=pix.warp([[0,0],[width,0],[width,height],[0,height]],nw,nh);outPix=small;}
-    const jpg=outPix.asJPEG(72);
+    const jpg=outPix.asJPEG(quality);
     if(jpg.length<cur*0.95){o.put('Filter','DCTDecode');o.delete('DecodeParms');
      o.put('Width',nw);o.put('Height',nh);ref.writeRawStream(jpg);
      stats.imagesRecompressed++;if(small)stats.imagesDownscaled++;
@@ -204,20 +204,20 @@ self.onmessage=async({data})=>{
  if(started)return;started=true;
  let doc,check,sync,dir,t=0,outputIO=null,written=null,imageStats=null;const sourceIO={},verifyIO={};const {file,name,effort}=data;
  try{
-  if(!(file instanceof File)||file.size<5||file.size>LIMIT||!/^cupe-[a-f0-9-]{36}\.pdf$/.test(name)||![0,50,100].includes(effort))throw Error('Invalid research job');
+  if(!(file instanceof File)||file.size<5||file.size>LIMIT||!/^cupe-[a-f0-9-]{36}\.pdf$/.test(name)||![0,25,50,100].includes(effort))throw Error('Invalid research job');
   t=performance.now();jobT0=t;marks.length=0;stage('wasm-loading');
   ({PDFDocument,Stream}=await import('./engine/mupdf.js'));
   if(typeof PDFDocument.prototype.saveToSink!=='function')throw Error('Streaming WASM binding missing');
   stage('source-open');doc=open(file,sourceIO);stage('source-inspect');const before=inspect(doc),pages=before.pages;
-  if(effort===50){stage('recompress-images');imageStats=recompressImages(doc);}
+  if(effort===50||effort===25){stage('recompress-images');imageStats=effort===50?recompressImages(doc,72,1754):recompressImages(doc,55,1240);}
   stage('storage-open');
   dir=await navigator.storage.getDirectory();const handle=await dir.getFileHandle(name,{create:true});sync=await handle.createSyncAccessHandle();sync.truncate(0);
   stage('compress');const sink=bufferedSink(sync,file.size);
-  const n=doc.saveToSink(file.size,effort===50?0:effort,(bytes,offset)=>sink.write(bytes,offset));
+  const n=doc.saveToSink(file.size,effort===50||effort===25?0:effort,(bytes,offset)=>sink.write(bytes,offset));
   stage('flush');outputIO=sink.finish();written=outputIO.written;sync.flush();sync.close();sync=null;doc.destroy();doc=null;
   const result=await handle.getFile();if(n!==written||result.size!==written||written>=file.size)throw Error('No smaller candidate');
   stage('output-verify');check=open(result,verifyIO);const after=inspect(check);if(after.pages!==pages)throw Error('Page count changed');if(after.outline.signature!==before.outline.signature)throw Error('Bookmark integrity check failed');if(after.passive.signature!==before.passive.signature)throw Error('Viewer preference or document info integrity check failed');check.destroy();check=null;
-  const end=performance.now();postMessage({type:'result',ok:true,name,inputBytes:file.size,outputBytes:written,pages,bookmarksVerified:before.outline.count,viewerPreferencesVerified:before.passive.viewerPreferences,documentInfoVerified:before.passive.documentInfo,effort,mode:effort===50?'balanced-lossy':effort===100?'maximum-lossless':'standard-lossless',imageStats,sourceIO,outputIO,verifyIO,...phaseReport(end),ms:end-t,physicalRamMeasured:false,verification:'Reopen, page count, supported local bookmarks, passive viewer preferences and standard document info verified; not full visual verification'});
+  const end=performance.now();postMessage({type:'result',ok:true,name,inputBytes:file.size,outputBytes:written,pages,bookmarksVerified:before.outline.count,viewerPreferencesVerified:before.passive.viewerPreferences,documentInfoVerified:before.passive.documentInfo,effort,mode:effort===50?'balanced-lossy':effort===25?'extreme-lossy':effort===100?'maximum-lossless':'standard-lossless',imageStats,sourceIO,outputIO,verifyIO,...phaseReport(end),ms:end-t,physicalRamMeasured:false,verification:'Reopen, page count, supported local bookmarks, passive viewer preferences and standard document info verified; not full visual verification'});
  }catch(e){try{sync?.close()}catch{}sync=null;try{if(dir&&/^cupe-[a-f0-9-]{36}\.pdf$/.test(name))await dir.removeEntry(name)}catch{}postMessage({type:'result',ok:false,phase,error:String(e?.message??e),effort,imageStats,inputBytes:file?.size??null,outputBytes:written,sourceIO,outputIO,verifyIO,...(t?phaseReport(performance.now()):{}),ms:t?performance.now()-t:null,physicalRamMeasured:false});}
  finally{try{check?.destroy()}finally{doc?.destroy()}}
 };
