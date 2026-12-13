@@ -4,6 +4,19 @@ const $=id=>document.getElementById(id);
 const pages=[];
 function refresh(){
  $('pageCount').textContent=pages.length?pages.length+' page(s) added':'No pages added yet.';
+ const list=$('pageList');list.innerHTML='';
+ pages.forEach((pg,i)=>{
+  const row=document.createElement('div');
+  row.style.cssText='display:flex;gap:8px;align-items:center;margin:6px 0';
+  const img=document.createElement('img');img.src=URL.createObjectURL(pg.blob);
+  img.style.cssText='width:48px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--line)';
+  const label=document.createElement('span');label.textContent='Page '+(i+1)+' · '+Math.round(pg.blob.size/1024)+' KB';
+  const up=document.createElement('button');up.type='button';up.textContent='Up';up.disabled=!i;
+  up.onclick=()=>{[pages[i-1],pages[i]]=[pages[i],pages[i-1]];refresh()};
+  const del=document.createElement('button');del.type='button';del.textContent='Delete';
+  del.onclick=()=>{pages.splice(i,1);refresh()};
+  row.append(img,label,up,del);list.append(row);
+ });
  $('downloadPdf').disabled=!pages.length;
  $('clearPages').disabled=!pages.length;
 }
