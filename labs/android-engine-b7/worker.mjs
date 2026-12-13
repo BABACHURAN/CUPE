@@ -162,7 +162,7 @@ function inspect(doc){
 // least 5% smaller. Masks, SMask, non-8bpc and non-RGB/Gray images are
 // left untouched.
 function recompressImages(doc){
- const stats={imagesSeen:0,imagesRecompressed:0,imageBytesBefore:0,imageBytesAfter:0,jpegQuality:72};
+ const stats={imagesSeen:0,imagesRecompressed:0,imagesDownscaled:0,imageBytesBefore:0,imageBytesAfter:0,jpegQuality:72,maxDimension:1754};
  const total=doc.countObjects();
  for(let i=1;i<total;i++){
   const ref=doc.newIndirect(i);let o=null;
@@ -180,11 +180,20 @@ function recompressImages(doc){
    if(has(o,'SMask')||has(o,'Mask'))continue;
    const im=o.get('ImageMask');const isMask=!im.isNull()&&im.isBoolean()&&im.asBoolean();im.destroy();
    if(isMask||width<1||height<1||width*height>40000000||cur<20480)continue;
-   const img=doc.loadImage(ref);let pix=null;
-   try{pix=img.toPixmap();const jpg=pix.asJPEG(72);
-    if(jpg.length<cur*0.95){o.put('Filter','DCTDecode');o.delete('DecodeParms');ref.writeRawStream(jpg);
-     stats.imagesRecompressed++;stats.imageBytesBefore+=cur;stats.imageBytesAfter+=jpg.length;}
-   }finally{pix?.destroy();img.destroy();}
+   const img=doc.loadImage(ref);let pix=null,small=null;
+   try{pix=img.toPixmap();
+    // Cap the long side at 1754 px (A4 at 150 dpi): scanned pages are often
+    // 250+ dpi, and pixels beyond print/screen need dominate file size.
+    let outPix=pix,nw=width,nh=height;
+    if(Math.max(width,height)>1754){const scale=1754/Math.max(width,height);
+     nw=Math.max(1,Math.round(width*scale));nh=Math.max(1,Math.round(height*scale));
+     small=pix.warp([[0,0],[width,0],[width,height],[0,height]],nw,nh);outPix=small;}
+    const jpg=outPix.asJPEG(72);
+    if(jpg.length<cur*0.95){o.put('Filter','DCTDecode');o.delete('DecodeParms');
+     o.put('Width',nw);o.put('Height',nh);ref.writeRawStream(jpg);
+     stats.imagesRecompressed++;if(small)stats.imagesDownscaled++;
+     stats.imageBytesBefore+=cur;stats.imageBytesAfter+=jpg.length;}
+   }finally{small?.destroy();pix?.destroy();img.destroy();}
   }catch{/* one bad image must not fail the document; it stays untouched */}
   finally{o?.destroy();ref.destroy();}
  }
