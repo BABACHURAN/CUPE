@@ -13,6 +13,7 @@ function open(file,stats){
  const cache=new Map();
  stats.transport=whole?'small-buffer':'range-lru';
  stats.readCalls=whole?1:0;stats.sourceBytes=whole?whole.byteLength:0;stats.cacheHits=0;
+ stats.cacheMisses=0;stats.evictions=0;stats.readMs=0;stats.cacheBlocks=CACHE_BLOCKS;stats.blockBytes=BLOCK;
  const stream=new Stream({fileSize:()=>file.size,close(){whole=null;cache.clear()},read(memory,offset,length,position){
   if(!Number.isSafeInteger(position)||position<0||position>file.size||!Number.isSafeInteger(length)||length<0||length>65536)return -1;
   const n=Math.min(length,file.size-position);if(!n)return 0;
@@ -22,7 +23,7 @@ function open(file,stats){
    const pos=position+copied,base=Math.floor(pos/BLOCK)*BLOCK;
    let bytes=cache.get(base);
    if(bytes){cache.delete(base);stats.cacheHits++}
-   else{if(cache.size>=CACHE_BLOCKS)cache.delete(cache.keys().next().value);bytes=new Uint8Array(reader.readAsArrayBuffer(file.slice(base,Math.min(file.size,base+BLOCK))));stats.readCalls++;stats.sourceBytes+=bytes.byteLength}
+   else{stats.cacheMisses++;if(cache.size>=CACHE_BLOCKS){cache.delete(cache.keys().next().value);stats.evictions++}const rt=performance.now();bytes=new Uint8Array(reader.readAsArrayBuffer(file.slice(base,Math.min(file.size,base+BLOCK))));stats.readMs+=performance.now()-rt;stats.readCalls++;stats.sourceBytes+=bytes.byteLength}
    cache.set(base,bytes);
    const take=Math.min(n-copied,bytes.length-(pos-base));if(take<=0)return -1;
    memory.set(bytes.subarray(pos-base,pos-base+take),offset+copied);copied+=take;
@@ -32,14 +33,14 @@ function open(file,stats){
  try{return new PDFDocument(stream)}finally{stream.destroy()}
 }
 function bufferedSink(sync,limit){
- const buffer=new Uint8Array(SINK_BLOCK);let accepted=0,persisted=0,used=0,callbacks=0,writes=0;
- function flush(){if(!used)return true;const n=sync.write(buffer.subarray(0,used),{at:persisted});writes++;if(n!==used)return false;persisted+=n;used=0;return true}
+ const buffer=new Uint8Array(SINK_BLOCK);let accepted=0,persisted=0,used=0,callbacks=0,writes=0,writeMs=0;
+ function flush(){if(!used)return true;const wt=performance.now();const n=sync.write(buffer.subarray(0,used),{at:persisted});writeMs+=performance.now()-wt;writes++;if(n!==used)return false;persisted+=n;used=0;return true}
  return {write(bytes,offset){
    callbacks++;if(offset!==accepted||bytes.byteLength>SINK_BLOCK||accepted+bytes.byteLength>limit)return false;
    let pos=0;
    while(pos<bytes.length){const take=Math.min(bytes.length-pos,buffer.length-used);buffer.set(bytes.subarray(pos,pos+take),used);used+=take;pos+=take;accepted+=take;if(used===buffer.length&&!flush())return false}
    return true;
- },finish(){if(!flush()||persisted!==accepted)throw Error('Short staged output write');return {written:persisted,callbacks,physicalWrites:writes}}};
+ },finish(){if(!flush()||persisted!==accepted)throw Error('Short staged output write');return {written:persisted,callbacks,physicalWrites:writes,writeMs:Math.round(writeMs)}}};
 }
 function has(obj,key){const child=obj.get(key);try{return !child.isNull()}finally{child.destroy()}}
 // Admit only bounded, explicit local GoTo bookmarks. Preserve hierarchy,
