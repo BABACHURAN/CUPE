@@ -2,6 +2,8 @@
 
 Versioned research labs are separate from the stable engine and production Toolbox.
 
+**Licence:** CUPE is MIT (root LICENSE), except `labs/android-engine-b7/`, which bundles MuPDF 1.26.12 under AGPL-3.0-or-later with its own LICENSE, NOTICE and corresponding source. See THIRD_PARTY_NOTICES.md.
+
 ## Latest lab work — 13 December 2026
 
 **Build 7.3 PDF Compression Lab** (MuPDF WASM worker, OPFS staged output, reopen verification):
