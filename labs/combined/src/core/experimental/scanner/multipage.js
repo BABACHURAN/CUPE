@@ -2,12 +2,14 @@
 // as DCTDecode image XObjects. A4 pages, image fit inside.
 // Guards: max 50 pages, max 64 MiB total page bytes.
 import {buildPdfBlob} from './pdf-writer.js';
+import {createBudget} from '../../index.js';
 const $=id=>document.getElementById(id);
 const pages=[];
-const MAX_PAGES=50, MAX_TOTAL_BYTES=64*1024*1024;
+const MAX_PAGES=50;
+const budget=createBudget(64*1024*1024); // Core budget guards total page bytes
 let thumbUrls=[];
 function refresh(){
- $('pageCount').textContent=pages.length?pages.length+' page(s) added':'No pages added yet.';
+ $('pageCount').textContent=pages.length?pages.length+' page(s) added · '+(budget.used/1048576).toFixed(2)+' MiB of 64 MiB budget':'No pages added yet.';
  thumbUrls.forEach(u=>URL.revokeObjectURL(u));thumbUrls=[];
  const list=$('pageList');list.innerHTML='';
  pages.forEach((pg,i)=>{
@@ -20,7 +22,7 @@ function refresh(){
   const up=document.createElement('button');up.type='button';up.textContent='Up';up.disabled=!i;
   up.onclick=()=>{[pages[i-1],pages[i]]=[pages[i],pages[i-1]];refresh()};
   const del=document.createElement('button');del.type='button';del.textContent='Delete';
-  del.onclick=()=>{pages.splice(i,1);refresh()};
+  del.onclick=()=>{pages[i].lease.release();pages.splice(i,1);refresh()};
   row.append(img,label,up,del);list.append(row);
  });
  $('downloadPdf').disabled=!pages.length;$('sharePdf').disabled=!pages.length;
@@ -41,11 +43,11 @@ $('addPage').onclick=async()=>{
  if(!href){$('pageCount').textContent='Scan a page first.';return}
  const source=await (await fetch(href)).blob();
  const page=await toJpeg(source,quality>=1?0.95:quality);
- const total=pages.reduce((sum,p)=>sum+p.blob.size,0)+page.blob.size;
- if(total>MAX_TOTAL_BYTES){$('pageCount').textContent='Total page size limit reached (64 MiB). Download this PDF first.';return}
+ try{page.lease=budget.reserve(page.blob.size)}
+ catch{$('pageCount').textContent='Total page size limit reached (64 MiB). Download this PDF first.';return}
  pages.push(page);refresh();
 };
-$('clearPages').onclick=()=>{pages.length=0;refresh()};
+$('clearPages').onclick=()=>{pages.forEach(p=>p.lease.release());pages.length=0;refresh()};
 $('downloadPdf').onclick=async()=>{
  if(!pages.length)return;
  const url=URL.createObjectURL(buildPdfBlob(pages));
