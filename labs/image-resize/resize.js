@@ -19,14 +19,16 @@ $('run').onclick=async()=>{
     const w=Math.max(1,Math.round(bmp.width*scale)),h=Math.max(1,Math.round(bmp.height*scale));
     const cv=document.createElement('canvas');cv.width=w;cv.height=h;
     cv.getContext('2d').drawImage(bmp,0,0,w,h);
-    const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',quality));
+    let blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',quality));
+    let kept=false;
+    if(scale>=1&&blob.size>=file.size){blob=file;kept=true}
     before+=file.size;after+=blob.size;done++;
     const row=document.createElement('div');
     row.style.cssText='display:flex;gap:10px;align-items:center;margin:8px 0;flex-wrap:wrap';
     const img=document.createElement('img');img.src=URL.createObjectURL(blob);
     img.style.cssText='width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--line)';
     const label=document.createElement('span');
-    label.textContent=file.name+' · '+bmp.width+'×'+bmp.height+' → '+w+'×'+h+' · '+Math.round(file.size/1024)+' KB → '+Math.round(blob.size/1024)+' KB';
+    label.textContent=file.name+' · '+bmp.width+'×'+bmp.height+' → '+w+'×'+h+' · '+Math.round(file.size/1024)+' KB → '+Math.round(blob.size/1024)+' KB'+(kept?' · original kept (already smaller)':'');
     const a=document.createElement('a');a.href=img.src;a.download=file.name.replace(/\.[^.]+$/,'')+'-cupe.jpg';
     a.textContent='Download';a.className='action';
     row.append(img,label,a);list.append(row);
