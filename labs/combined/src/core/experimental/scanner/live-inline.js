@@ -27,7 +27,7 @@ function capture(){
   input.dispatchEvent(new Event('change'));
   setState('Captured — check the crop below and scan.',true);
   stop();
- },'image/jpeg',0.92);
+ },'image/jpeg',0.95);
 }
 function tick(){
  const v=$('liveCam');if(!stream||busy||cooling||v.readyState<2)return;busy=true;
@@ -65,7 +65,7 @@ $('liveCapture').onclick=capture;
 $('liveStop').onclick=()=>{stop();setState('Camera is off.')};
 $('liveStart').onclick=async()=>{
  try{
-  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1440}},audio:false});
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:2560},height:{ideal:1920}},audio:false});
   $('liveWrap').hidden=false;const v=$('liveCam');v.srcObject=stream;await v.play().catch(()=>{});await new Promise(r=>{if(v.readyState>=2)r();else v.onloadedmetadata=()=>r()});
   $('liveStart').disabled=true;$('liveCapture').disabled=false;$('liveStop').disabled=false;
   setState('Camera running ('+v.videoWidth+'x'+v.videoHeight+')… bring the page into frame.');
