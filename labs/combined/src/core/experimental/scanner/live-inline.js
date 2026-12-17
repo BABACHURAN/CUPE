@@ -6,7 +6,7 @@ let stream=null,timer=null,seen=0,last=null,busy=false,cooling=false;
 const work=document.createElement('canvas');
 const setState=(t,ok=false)=>{const el=$('liveState');el.textContent=t;el.style.color=ok?'var(--accent)':''};
 function draw(corners,vw,vh){
- const c=$('liveOverlay'),r=$('livePreview').getBoundingClientRect();
+ const c=$('liveOverlay'),r=$('liveCam').getBoundingClientRect();
  c.width=r.width*devicePixelRatio;c.height=r.height*devicePixelRatio;
  const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);
  if(!corners)return;
@@ -36,8 +36,6 @@ function tick(){
   work.width=Math.round(v.videoWidth*scale);work.height=Math.round(v.videoHeight*scale);
   const ctx=work.getContext('2d',{willReadFrequently:true});
   ctx.drawImage(v,0,0,work.width,work.height);
-  const pv=$('livePreview');if(pv.width!==work.width){pv.width=work.width;pv.height=work.height}
-  pv.getContext('2d').drawImage(work,0,0);
   const img=ctx.getImageData(0,0,work.width,work.height);
   let lum=0;for(let i=0;i<img.data.length;i+=400)lum+=img.data[i]+img.data[i+1]+img.data[i+2];
   const avgLum=lum/(img.data.length/400)/3;
