@@ -4,32 +4,7 @@ Versioned research labs are separate from the stable engine and production Toolb
 
 **Licence:** CUPE is MIT (root LICENSE), except `labs/android-engine-b7/`, which bundles MuPDF 1.26.12 under AGPL-3.0-or-later with its own LICENSE, NOTICE and corresponding source. See THIRD_PARTY_NOTICES.md.
 
-## Latest lab work — 17 December 2026
 
-Phone acceptance confirmed on POCO M5: scanner live boundary preview, multi-page scan to PDF, and Build 7 Balanced (79.30% smaller, 8.7 s) with the first Core integration — transport bytes reserved through a Core budget and reported as `coreBudget` (tracked bytes, not RAM). Scanner multi-page pages are now also reserved through a Core budget lease per page. **Batch Image Resize** (Phase 4) resizes many photos locally, one at a time under a Core budget; first laptop run: 5 images, 4271 KB → 1216 KB (72% smaller), budget peak 7.5 MiB. Scan-to-PDF quality chain raised (capture 2560 px q95, JPG q92, PDF default High). Main lab is phase-wise: Phase 1 PDF Compression, Phase 2 Document Scanner, Phase 3 Core API, Phase 4 Image Processing, then Research & benchmarks.
-
-## Lab work — 13 December 2026
-
-**Build 7.3 PDF Compression Lab** (MuPDF WASM worker, OPFS staged output, reopen verification):
-
-| Mode | Behaviour | POCO M5 result, 12,820,458 B 8-page scan |
-|---|---|---:|
-| Standard / Maximum | Lossless structural rewrite | 12,817,919 B (0.02% smaller) |
-| Balanced | JPEG quality 72, long side capped at 1754 px | 2,653,414 B (79.3% smaller, text readable) |
-| Extreme | JPEG quality 55, long side capped at 1240 px | 1,001,691 B (92.2% smaller, text readable) |
-
-Balanced/Extreme are lossy by explicit user choice; an image stream is replaced only when at least 5% smaller, and masks/SMask/non-8bpc images are untouched. Phase timing and I/O counters in every JSON report identified FileReaderSync reads as the bottleneck (readMs 11.4 s of 13.2 s); 1 MiB range-LRU blocks, 8-block cache and a 16 MiB whole-buffer path followed. Physical RAM is not measured; `navigator.deviceMemory` is a hint, not RAM.
-
-**Scanner R17:** illumination normalisation before smart-crop gradient voting plus rejection diagnostics; R15/R16 parity proven byte-identical on synthetic fixtures. **Core experimental:** first automated tests for budget/scheduler, buffer pool, temp store, candidate vault and worker pool; twin-file (.js/.mjs, hosted/source) sync guard. No stable release, no market-leadership claim, no Toolbox production integration.
-
-
-## Compression research snapshots — 8 December 2026
-
-**V5.9 R2 (Alpha 6 research series)** remains the latest published research snapshot; it is not a stable engine release. Labs: [V5.9 R2 General PDF](https://babachuran.github.io/CUPE/labs/alpha6-v59-r2/benchmarks/real-pdf-v59-general/) · [V5.9 R2 Large PDF](https://babachuran.github.io/CUPE/labs/alpha6-v59-r2/benchmarks/real-pdf-v59/) · [V5.4 General PDF](https://babachuran.github.io/CUPE/labs/alpha6-v59-r1/benchmarks/real-pdf-v54/) · [V5.2 Embedded Images](https://babachuran.github.io/CUPE/labs/alpha6-real-v52/benchmarks/real-pdf-v52/). Evidence: [V5.2 CI](https://github.com/BABACHURAN/CUPE/actions/runs/48024156065) · [V5.4 CI](https://github.com/BABACHURAN/CUPE/actions/runs/48043585756) · [V5.6–V5.9 tournament](https://github.com/BABACHURAN/CUPE/actions/runs/48057493625) · [R2 validation](https://github.com/BABACHURAN/CUPE/actions/runs/48059118741). V6.0 unified integration remains under validation; no stable release. Device target: Android 4 GB RAM or more.
-
-<p align="center">
-  <img src="docs/assets/cupe-banner.svg" alt="CUPE™ — Chirag's Unified Processing Engine" width="900">
-</p>
 
 # CUPE™ — Chirag's Unified Processing Engine
 
@@ -126,3 +101,32 @@ CUPE software is licensed under the [MIT License](LICENSE). Copyright © 2026 Ch
 CUPE™ branding is subject to the separate [branding policy](BRANDING.md). See [copyright](COPYRIGHT.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
 Official assets: [logo](docs/assets/cupe-logo.svg) · [banner](docs/assets/cupe-banner.svg) · [wordmark](docs/assets/cupe-wordmark.svg) · [favicon](docs/assets/favicon.svg).
+
+## Changelog
+
+### Latest lab work — 17 December 2026
+
+Phone acceptance confirmed on POCO M5: scanner live boundary preview, multi-page scan to PDF, and Build 7 Balanced (79.30% smaller, 8.7 s) with the first Core integration — transport bytes reserved through a Core budget and reported as `coreBudget` (tracked bytes, not RAM). Scanner multi-page pages are now also reserved through a Core budget lease per page. **Batch Image Resize** (Phase 4) resizes many photos locally, one at a time under a Core budget; first laptop run: 5 images, 4271 KB → 1216 KB (72% smaller), budget peak 7.5 MiB. Scan-to-PDF quality chain raised (capture 2560 px q95, JPG q92, PDF default High). Main lab is phase-wise: Phase 1 PDF Compression, Phase 2 Document Scanner, Phase 3 Core API, Phase 4 Image Processing, then Research & benchmarks.
+
+### Lab work — 13 December 2026
+
+**Build 7.3 PDF Compression Lab** (MuPDF WASM worker, OPFS staged output, reopen verification):
+
+| Mode | Behaviour | POCO M5 result, 12,820,458 B 8-page scan |
+|---|---|---:|
+| Standard / Maximum | Lossless structural rewrite | 12,817,919 B (0.02% smaller) |
+| Balanced | JPEG quality 72, long side capped at 1754 px | 2,653,414 B (79.3% smaller, text readable) |
+| Extreme | JPEG quality 55, long side capped at 1240 px | 1,001,691 B (92.2% smaller, text readable) |
+
+Balanced/Extreme are lossy by explicit user choice; an image stream is replaced only when at least 5% smaller, and masks/SMask/non-8bpc images are untouched. Phase timing and I/O counters in every JSON report identified FileReaderSync reads as the bottleneck (readMs 11.4 s of 13.2 s); 1 MiB range-LRU blocks, 8-block cache and a 16 MiB whole-buffer path followed. Physical RAM is not measured; `navigator.deviceMemory` is a hint, not RAM.
+
+**Scanner R17:** illumination normalisation before smart-crop gradient voting plus rejection diagnostics; R15/R16 parity proven byte-identical on synthetic fixtures. **Core experimental:** first automated tests for budget/scheduler, buffer pool, temp store, candidate vault and worker pool; twin-file (.js/.mjs, hosted/source) sync guard. No stable release, no market-leadership claim, no Toolbox production integration.
+
+
+### Compression research snapshots — 8 December 2026
+
+**V5.9 R2 (Alpha 6 research series)** remains the latest published research snapshot; it is not a stable engine release. Labs: [V5.9 R2 General PDF](https://babachuran.github.io/CUPE/labs/alpha6-v59-r2/benchmarks/real-pdf-v59-general/) · [V5.9 R2 Large PDF](https://babachuran.github.io/CUPE/labs/alpha6-v59-r2/benchmarks/real-pdf-v59/) · [V5.4 General PDF](https://babachuran.github.io/CUPE/labs/alpha6-v59-r1/benchmarks/real-pdf-v54/) · [V5.2 Embedded Images](https://babachuran.github.io/CUPE/labs/alpha6-real-v52/benchmarks/real-pdf-v52/). Evidence: [V5.2 CI](https://github.com/BABACHURAN/CUPE/actions/runs/48024156065) · [V5.4 CI](https://github.com/BABACHURAN/CUPE/actions/runs/48043585756) · [V5.6–V5.9 tournament](https://github.com/BABACHURAN/CUPE/actions/runs/48057493625) · [R2 validation](https://github.com/BABACHURAN/CUPE/actions/runs/48059118741). V6.0 unified integration remains under validation; no stable release. Device target: Android 4 GB RAM or more.
+
+<p align="center">
+  <img src="docs/assets/cupe-banner.svg" alt="CUPE™ — Chirag's Unified Processing Engine" width="900">
+</p>
