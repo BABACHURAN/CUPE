@@ -44,7 +44,7 @@ verified output, real-device benchmark, licence recorded.
 Order: Extract Embedded Images → Format Converter → ZIP → PDF OCR.
 
 ## Milestones
-- [ ] M0 PDF track decided (notices done)
+- [x] M0 PDF track decided: Option 2 (A default + B AGPL add-on), 17 Dec 2026
 - [ ] M1 single core + facade → v0.3.0-alpha.1
 - [ ] M2 Android evidence report
 - [ ] M3 signed APK offline
