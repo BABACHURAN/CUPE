@@ -4,8 +4,10 @@ CUPE is a processing engine and API, not a product. Labs are demos and
 validation surfaces; the Core is the reusable foundation modules run on.
 This document describes the experimental Core primitives as they exist in
 `labs/combined/src/core/experimental/`. The API is **not stable** and not
-yet one integrated runtime: modules adopt primitives piecemeal, and the
-Build 7 PDF lab does not use Core yet.
+yet one integrated runtime: modules adopt primitives piecemeal. The Build 7 PDF worker now
+reserves its transport bytes (whole-buffer or range-LRU cache, plus sink)
+through a Core budget and reports `coreBudget` in every job report;
+deeper integration (temp store, candidate vault) is still pending.
 
 Tracked bytes are accounting, not physical RAM. `navigator.deviceMemory`
 is a hint, never a RAM measurement.
