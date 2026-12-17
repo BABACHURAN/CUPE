@@ -37,6 +37,9 @@ function tick(){
   const ctx=work.getContext('2d',{willReadFrequently:true});
   ctx.drawImage(v,0,0,work.width,work.height);
   const img=ctx.getImageData(0,0,work.width,work.height);
+  let lum=0;for(let i=0;i<img.data.length;i+=400)lum+=img.data[i]+img.data[i+1]+img.data[i+2];
+  const avgLum=lum/(img.data.length/400)/3;
+  if(avgLum<8){draw(null);seen=0;last=null;setState('Camera frame is black — check the webcam cover, light, or another app using the camera.');busy=false;return}
   const t0=performance.now();
   const res=detectLines(img.data,work.width,work.height,{mode:document.getElementById('cropMode')?.value||'auto',maxSide:400});
   const ms=Math.round(performance.now()-t0);
