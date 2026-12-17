@@ -2,6 +2,8 @@
 
 Versioned research labs are separate from the stable engine and production Toolbox.
 
+**Licence:** CUPE is MIT (root LICENSE), except `labs/android-engine-b7/`, which bundles MuPDF 1.26.12 under AGPL-3.0-or-later with its own LICENSE, NOTICE and corresponding source. See THIRD_PARTY_NOTICES.md.
+
 ## Latest lab work — 17 December 2026
 
 Phone acceptance confirmed on POCO M5: scanner live boundary preview, multi-page scan to PDF, and Build 7 Balanced (79.30% smaller, 8.7 s) with the first Core integration — transport bytes reserved through a Core budget and reported as `coreBudget` (tracked bytes, not RAM). Scanner multi-page pages are now also reserved through a Core budget lease per page. **Batch Image Resize** (Phase 4) resizes many photos locally, one at a time under a Core budget; first laptop run: 5 images, 4271 KB → 1216 KB (72% smaller), budget peak 7.5 MiB. Scan-to-PDF quality chain raised (capture 2560 px q95, JPG q92, PDF default High). Main lab is phase-wise: Phase 1 PDF Compression, Phase 2 Document Scanner, Phase 3 Core API, Phase 4 Image Processing, then Research & benchmarks.
