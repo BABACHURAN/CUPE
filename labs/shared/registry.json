@@ -78,7 +78,7 @@
       "version": "History & comparison",
       "description": "Import, compare and export local benchmark evidence.",
       "nav": "Benchmarks",
-      "phase": 4
+      "phase": 5
     },
     {
       "path": "labs/combined/muse-v5107/labs/performance/index.html",
@@ -87,7 +87,7 @@
       "version": "C19 · experimental",
       "description": "Profile processing stages and compare reduced-pass routes.",
       "nav": "",
-      "phase": 4
+      "phase": 5
     },
     {
       "path": "labs/alpha6-v59-r2/benchmarks/real-pdf-v59-general/index.html",
@@ -96,7 +96,7 @@
       "version": "Reference baseline",
       "description": "Matched PDF comparisons.",
       "nav": "",
-      "phase": 4
+      "phase": 5
     },
     {
       "path": "labs/competitive-v1/index.html",
@@ -105,7 +105,7 @@
       "version": "Research",
       "description": "Record same-source CUPE, Toolbox and Adobe results.",
       "nav": "",
-      "phase": 4
+      "phase": 5
     },
     {
       "path": "labs/combined/c19-9-1-preview/labs/performance/index.html",
@@ -114,7 +114,7 @@
       "version": "Experimental · Android validation",
       "description": "Binary QPDF transport, bounded image batches, adaptive hashing and persistent workers. Compare original C19 routes. Keep source PDFs.",
       "nav": "",
-      "phase": 4
+      "phase": 5
     },
     {
       "path": "labs/combined/c19-9-1-preview/labs/performance-v992/index.html",
@@ -123,7 +123,7 @@
       "version": "Experimental",
       "description": "Fast skip for fax streams, limited image work, early stop and adaptive source transport. Android measurements pending.",
       "nav": "",
-      "phase": 4
+      "phase": 5
     },
     {
       "path": "playground/index.html",
