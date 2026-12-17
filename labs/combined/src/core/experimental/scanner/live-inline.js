@@ -38,7 +38,7 @@ function tick(){
   ctx.drawImage(v,0,0,work.width,work.height);
   const img=ctx.getImageData(0,0,work.width,work.height);
   const t0=performance.now();
-  const res=detectLines(img.data,work.width,work.height,{mode:'auto',maxSide:400});
+  const res=detectLines(img.data,work.width,work.height,{mode:document.getElementById('cropMode')?.value||'auto',maxSide:400});
   const ms=Math.round(performance.now()-t0);
   if(res.status==='candidate'){
    draw(res.corners,work.width,work.height);
